@@ -215,8 +215,19 @@ La mayoría necesita un router simulado `lab/simgui1` online; ver el comentario 
 - **Comandos de más de 30 s:** rttys corta los comandos a los 30 s. Para los largos está la opción "Correr en segundo plano", que deja la salida en `/tmp/trc-<ts>.log` del router.
 - **Test de velocidad:** se mide contra la red de Cloudflare (`speed.cloudflare.com`).
 - **Disponibilidad de los proyectos originales:** los repositorios de rtty/rttys ya no están en GitHub (verificado en 2026-11). Por eso el agente oficial verificado viene en [`agent/`](agent/) y la imagen de rttys está fijada por digest. Más detalle en [agent/README.md](agent/README.md).
-- **Marcas:** GL.iNet y GoodCloud son marcas de GL Technologies (Hong Kong) Ltd. Este proyecto no está afiliado a GL.iNet.
 
 ## Licencia
 
-Ver [LICENSE](LICENSE). El agente (rtty-go) y rttys son © Jianhui Zhao, con licencia MIT.
+El código se publica con **[licencia MIT](LICENSE)**: lo podés usar, modificar y alojar vos mismo, también con fines comerciales.
+
+Los componentes de terceros mantienen su propia licencia:
+
+- **Agente** (`agent/rtty-go-*`): rtty-go, de Jianhui Zhao, MIT. Ver [agent/LICENSE-rtty-go](agent/LICENSE-rtty-go).
+- **xterm.js** (`portal/app/static/vendor/`): MIT. Ver su `LICENSE-xterm`.
+- **rttys** (imagen de Docker, se baja de Docker Hub y no se redistribuye acá): Jianhui Zhao, MIT.
+
+## Marcas
+
+**"TravelRouter" y sus logos** (`brand/` y las imágenes de `portal/app/static/`) pertenecen a su titular y **no** están cubiertos por la licencia MIT. Podés mantenerlos sin modificar en una instalación propia, pero no usarlos para identificar otro producto o servicio ni para sugerir un respaldo oficial. Para usar tu propia marca, reemplazá `portal/app/static/icon.png`, `favicon.png`, `apple-touch-icon.png` y `wordmark-*.png`, y el texto "TravelRouter Cloud" de las plantillas.
+
+GL.iNet y GoodCloud son marcas de GL Technologies (Hong Kong) Ltd. Este proyecto no está afiliado ni respaldado por GL.iNet.

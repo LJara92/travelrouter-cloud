@@ -162,8 +162,19 @@ Most tests expect a simulated router `lab/simgui1` to be online (see each file's
 - **rttys limits commands to 30 s.** Longer ones use "Run in background": the output is written to `/tmp/trc-<ts>.log` on the router.
 - **Upstream availability.** The original rtty/rttys GitHub repositories are no longer online (checked 2026-11). The verified official agent binaries are bundled in [`agent/`](agent/), and the rttys image is pinned by digest. See [agent/README.md](agent/README.md).
 - **Firmware catalog.** Firmware data comes from GL.iNet's public firmware API.
-- **Trademarks.** GL.iNet and GoodCloud are trademarks of GL Technologies (Hong Kong) Ltd. This project isn't affiliated with GL.iNet.
 
 ## License
 
-See [LICENSE](LICENSE). The bundled agent (rtty-go) and rttys are © Jianhui Zhao, MIT license.
+The code is released under the **[MIT License](LICENSE)**: use it, modify it and host it yourself, including commercially.
+
+Third-party components keep their own licenses:
+
+- **Agent** (`agent/rtty-go-*`): rtty-go by Jianhui Zhao, MIT. See [agent/LICENSE-rtty-go](agent/LICENSE-rtty-go).
+- **xterm.js** (`portal/app/static/vendor/`): MIT. See its `LICENSE-xterm`.
+- **rttys** (Docker image, pulled from Docker Hub and not redistributed here): Jianhui Zhao, MIT.
+
+## Trademarks
+
+**"TravelRouter" and the TravelRouter logos** (`brand/` and the images in `portal/app/static/`) belong to their owner and are **not** covered by the MIT license. You can keep them in an unmodified, self-hosted install, but you can't use them to brand a different product or service, or to suggest an official endorsement. To rebrand, replace `portal/app/static/icon.png`, `favicon.png`, `apple-touch-icon.png` and `wordmark-*.png`, and the "TravelRouter Cloud" text in the templates.
+
+GL.iNet and GoodCloud are trademarks of GL Technologies (Hong Kong) Ltd. This project isn't affiliated with or endorsed by GL.iNet.

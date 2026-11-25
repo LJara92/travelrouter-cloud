@@ -1,6 +1,6 @@
 # Agent binaries (rtty-go 1.2.2)
 
-These are the **official, unmodified** `rtty` binaries from the rtty-go v1.2.2 release by Jianhui Zhao (MIT license):
+These are the **official, unmodified** `rtty` binaries from the rtty-go v1.2.2 release by Jianhui Zhao. They're redistributed under the MIT license; its text is in [LICENSE-rtty-go](LICENSE-rtty-go):
 
 | File | Source tarball | SHA-256 of the binary |
 |---|---|---|
