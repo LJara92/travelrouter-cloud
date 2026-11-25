@@ -1,0 +1,8 @@
+<div class="picker">
+  <div class="row"><input class="picker-filter" placeholder="{{ _("Buscar cliente…") }}">
+    <div class="right muted"><span class="picker-count">{{ (mine or [])|length }}</span> {{ _("elegidos") }}</div></div>
+  <div class="picker-list">
+    {% for c in clients %}<label class="check picker-item"><input type="checkbox" name="client_ids" value="{{ c.id }}" {{ 'checked' if mine and c.id in mine }}>
+      <span>{{ c.name }}</span> <span class="muted mono">{{ c.slug }}</span></label>{% endfor %}
+  </div>
+</div>

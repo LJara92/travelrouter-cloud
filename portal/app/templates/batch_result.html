@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}{{ _("Acción en lote") }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/">{{ _("← Equipos") }}</a></p>
+  <h1>{{ _("Reparar agente") if action == "repair" else _("Actualizar firmware") }}</h1></div></div>
+<div class="card card-pad">
+  {% if jobs %}<h2>{{ _("Trabajos creados") }}</h2>
+  <table><tbody>{% for jid, label, n in jobs %}<tr><td><a href="/jobs/{{ jid }}">#{{ jid }}</a></td><td>{{ label }}</td><td>{{ n }} {{ _("equipos") }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p>{{ _("No se creó ningún trabajo.") }}</p>{% endif %}
+  {% if skipped %}
+  {% set why = {"offline": _("offline"), "revocado": _("revocado"), "sin_catalogo": _("sin imagen oficial en el catálogo"),
+                "al_dia": _("ya está al día"), "sin_persistencia": _("primero hay que reparar el agente")} %}
+  <h2 class="mt">{{ _("Equipos no incluidos") }}</h2>
+  <table><tbody>{% for d, r in skipped %}<tr><td><a href="/d/{{ d.grp }}/{{ d.devid }}">{{ d.label or d.hostname or d.devid }}</a></td>
+    <td class="mono">{{ d.grp }}/{{ d.devid }}</td><td>{{ why.get(r, r) }}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+</div>
+{% endblock %}

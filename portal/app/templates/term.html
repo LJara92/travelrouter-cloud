@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ _("Consola") }} · {{ d.label or d.hostname or d.devid }} · TravelRouter Cloud</title>
+<link rel="stylesheet" href="/static/vendor/xterm.css">
+<link rel="stylesheet" href="/static/app.css?v={{ av }}">
+<link rel="icon" type="image/png" href="/static/favicon.png">
+</head>
+<body class="term-body">
+<header class="term-head">
+  <img class="icon" src="/static/icon.png" alt="">
+  <b>{{ d.label or d.hostname or d.devid }}</b>
+  <span class="muted mono">{{ d.grp }}/{{ d.devid }} · {{ (d.model or '') | upper }} {{ d.fw or '' }}</span>
+  <span id="st" class="pill">{{ _("Conectando…") }}</span>
+  <span class="grow"></span>
+  <span class="muted">{{ _("Usuario: root · la contraseña es la del panel web del router") }}</span>
+  {% if has_pw %}<span data-pw data-url="/d/{{ d.grp }}/{{ d.devid }}/pw/reveal" data-csrf="{{ s.csrf }}"
+    data-t-copied="{{ _('Copiada') }}" data-t-error="{{ _('No se pudo') }}">
+    <button type="button" class="btn btn-sm btn-ghost" data-act="copiar">{{ _("Copiar contraseña") }}</button></span>{% endif %}
+  <button id="re" class="btn btn-sm btn-ghost" hidden>{{ _("Reconectar") }}</button>
+</header>
+<div id="term" data-ws="/d/{{ d.grp }}/{{ d.devid }}/term/ws"
+  data-t-ok="{{ _('Conectado') }}" data-t-closed="{{ _('Desconectado') }}" data-t-offline="{{ _('El equipo está offline') }}"
+  data-t-busy="{{ _('Demasiadas consolas abiertas en el equipo') }}" data-t-timeout="{{ _('El equipo no respondió') }}"
+  data-t-denied="{{ _('Sin permiso o sesión vencida: volvé a entrar al portal') }}"></div>
+<script src="/static/vendor/xterm.js"></script>
+<script src="/static/vendor/addon-fit.js"></script>
+<script src="/static/term.js?v={{ av }}"></script>
+<script src="/static/pw.js?v={{ av }}"></script>
+</body>
+</html>

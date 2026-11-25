@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}{{ _("Trabajo") }} #{{ j.id }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/jobs">{{ _("← Comandos") }}</a></p><h1>{{ _("Trabajo") }} #{{ j.id }}</h1>
+  <p>{{ j.username }} · {{ j.ts | ts }} · {{ j.scope }} · <span id="jobstatus" class="live">{{ _("en curso") }}</span></p></div></div>
+<div class="card card-pad"><h2>{{ _("Comando") }}</h2><pre class="out">{{ j.cmd }}</pre></div>
+<div class="grid grid-4 mt">
+  <div class="card stat"><div class="k">{{ _("Equipos") }}</div><div class="v">{{ j.total }}</div></div>
+  <div class="card stat"><div class="k">{{ _("OK") }}</div><div class="v" id="n-ok">0</div></div>
+  <div class="card stat"><div class="k">{{ _("Con error") }}</div><div class="v" id="n-error">0</div></div>
+  <div class="card stat"><div class="k">{{ _("Offline / pendientes") }}</div><div class="v" id="n-other">0</div></div>
+</div>
+<div class="card mt table-wrap"><table id="jobtable" data-job="{{ j.id }}">
+  <thead><tr><th>{{ _("Equipo") }}</th><th>{{ _("Cliente") }}</th><th>{{ _("Estado") }}</th><th>{{ _("Código") }}</th><th>{{ _("Salida") }}</th></tr></thead>
+  <tbody><tr><td colspan="5" class="muted">{{ _("Cargando…") }}</td></tr></tbody></table></div>
+{% endblock %}

@@ -1,0 +1,222 @@
+# TravelRouter Cloud
+
+**Portal de administración remota para travel routers GL.iNet, autoalojado.** Es una alternativa a GoodCloud que corre en tu propio servidor.
+
+Cada router mantiene una conexión saliente y cifrada con tu servidor. Por eso funciona detrás del WiFi de un hotel, de CGNAT o de 4G, sin abrir puertos. Desde un portal web podés:
+
+- **Inventario:** online/offline, modelo, firmware, MAC, IP pública y WAN, uplink, WiFi, clientes DHCP, VPN cliente y **servidores VPN** (WireGuard/OpenVPN).
+- **Firmware:** estado de cada equipo contra el catálogo oficial de GL.iNet (vulnerable / para actualizar / al día). Actualización con un clic o en lote, con la imagen oficial y conservando la configuración.
+- **Acceso remoto:** consola web (shell) y la **GUI web** del router a través del portal.
+- **Comandos en lote:** a equipos seleccionados, a todo un cliente o a toda la flota, con la salida de cada equipo.
+- **Test de velocidad:** lo corre el propio router, para separar "el router anda mal" de "el internet del lugar es lento".
+- **Clientes y usuarios:** cada cliente ve solo sus equipos. Hay tres roles: **admin**, **cliente** (lectura, más renombrar equipos y medir velocidad) y **soporte** (cliente, más la GUI web y copiar la contraseña).
+- **Contraseña de cada router:** guardada cifrada (AES-256-GCM), tapada en pantalla, y cada vez que alguien la ve o la copia queda auditado.
+- **Seguridad:** MFA TOTP, auditoría completa, token de alta por cliente y cada equipo atado a su token.
+- **Idiomas:** inglés y español.
+
+---
+
+## Cómo funciona
+
+```
+ router (agente rtty-go) ──TLS :443──▶ Traefik ──▶ rttys (red interna) ◀── API ── Portal (FastAPI) ◀── HTTPS ── vos / clientes
+                                                   │  dev-hook: ¿el token del equipo es válido? ──▶ │
+                                                   │  user-hook: ¿el que llama es el portal?    ──▶ │
+```
+
+| Componente | Qué hace |
+|---|---|
+| **rttys 5.6** | Mantiene abiertas las conexiones de los routers. Su panel y su API **no se publican nunca**: solo los usa el portal, por una red interna de Docker. |
+| **rtty-go 1.2.2** (agente, en [`agent/`](agent/)) | Corre en cada router como servicio. Se instala con un comando y sobrevive a las actualizaciones de firmware. |
+| **Portal** (`portal/`, Python/FastAPI + SQLite) | Usuarios, MFA, clientes, inventario, firmware, consola, proxy de la GUI, trabajos en lote y auditoría. Valida, a través de los hooks de rttys, cada equipo que se conecta. |
+| **Traefik 3** | TLS con Let's Encrypt para el portal, el subdominio de la GUI y la conexión de los routers (enrutada por SNI). |
+
+**Sí, es Docker:** todo corre con **Docker Compose**, en tres contenedores. Solo se publican los puertos 80 y 443.
+
+## Requisitos
+
+- Un servidor o VPS Linux con **Docker Engine 24+** y el plugin **Compose**. Con 1 vCPU y 1 GB de RAM alcanza para cientos de routers.
+- Puertos **80 y 443** abiertos a internet. No hace falta exponer nada más.
+- **Tres nombres DNS** (registros A) apuntando al servidor, por ejemplo:
+  - `cloud.tudominio.com` → el portal
+  - `gui.tudominio.com` → la GUI web de los routers (un origen aparte, aislado del portal)
+  - `remote.tudominio.com` → la conexión de los routers
+- Routers: **GL.iNet con firmware 4.x, ARM/ARM64**, que cubre los modelos actuales (MT3000, MT6000, BE3600, BE9300, AX1800, MT2500, MT3600BE…). Los modelos viejos MIPS no están soportados por el agente incluido.
+
+## Instalación (producción)
+
+### 1. Preparar el servidor
+
+Instalar Docker en Debian/Ubuntu:
+
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
+Crear los tres registros DNS A y esperar a que resuelvan:
+
+```bash
+dig +short cloud.tudominio.com
+```
+
+### 2. Bajar y configurar
+
+```bash
+git clone https://github.com/<tu-usuario>/travelrouter-cloud.git
+cd travelrouter-cloud
+./setup.sh
+```
+
+`setup.sh` pide los tres dominios y un mail para Let's Encrypt. Genera:
+
+- `.env`, con secretos aleatorios y permisos 600. Nunca pisa uno existente.
+- `rttys/rttys.conf`.
+
+### 3. Levantar
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Traefik pide los certificados solo, en uno o dos minutos.
+
+### 4. Primer ingreso
+
+La contraseña temporal del admin aparece **una sola vez** en el log:
+
+```bash
+docker compose -f docker-compose.prod.yml logs portal | grep -A1 "Admin inicial"
+```
+
+Entrá a `https://cloud.tudominio.com` con el usuario `admin` y esa contraseña. Te va a pedir configurar el MFA (Google Authenticator, 1Password…). Después cambiá la contraseña en **Mi cuenta**.
+
+> ⚠️ **Guardá `TRC_SECRET_KEY`** (está en `.env`) en tu gestor de contraseñas. Con esa clave se cifran las contraseñas de los routers: si se pierde, no se pueden recuperar.
+
+### 5. Dar de alta el primer router
+
+1. **Clientes → Nuevo cliente.** El identificador lleva de 2 a 16 caracteres: minúsculas, números y guiones (por ejemplo `acme`). Copiá el comando de alta: se muestra una sola vez, pero se puede regenerar.
+2. En el router, por SSH como root, pegá el comando. Baja el agente desde **tu** servidor, verifica su SHA-256, lo instala como servicio y lo protege para que sobreviva a las actualizaciones de firmware.
+3. En segundos aparece en **Equipos**.
+
+El token de alta es del cliente, y cada equipo queda **atado** al token con el que se dio de alta:
+
+- Si regenerás el token, los equipos que ya están conectados no se cortan. Solo se frenan las altas nuevas con el token viejo.
+- Para bloquear un equipo puntual se usa **Revocar**.
+- Si reinstalás un equipo con un token nuevo, usá **Re-vincular**.
+
+### 6. Usuarios
+
+En **Usuarios → Nuevo usuario**:
+
+| Rol | Qué puede hacer |
+|---|---|
+| **Admin** | Todo, en todos los clientes. MFA obligatorio. |
+| **Cliente** | Ver los equipos de sus clientes (uno o varios, por ejemplo un revendedor). Renombrar equipos y medir la velocidad. |
+| **Soporte** | Lo mismo que un cliente, más abrir la **GUI web** del router y **copiar** su contraseña (no verla ni cambiarla). MFA obligatorio. |
+
+## Mantenimiento
+
+| Tarea | Cómo |
+|---|---|
+| Actualizar | `git pull && docker compose -f docker-compose.prod.yml up -d --build` |
+| Ver logs | `docker compose -f docker-compose.prod.yml logs -f portal` |
+| Resetear un usuario (contraseña temporal nueva y MFA borrado) | `docker compose -f docker-compose.prod.yml exec portal python -m app.cli reset-user <usuario>` |
+| Backup | La base SQLite (`/data/trconsole.db`, en el volumen `portal-data`) **y** tu `.env`. Ver los comandos abajo. |
+
+Comandos para el backup:
+
+```bash
+docker compose -f docker-compose.prod.yml exec portal python -c \
+  "import sqlite3; s=sqlite3.connect('/data/trconsole.db'); d=sqlite3.connect('/data/backup.db'); s.backup(d)"
+docker compose -f docker-compose.prod.yml cp portal:/data/backup.db ./backup-$(date +%F).db
+```
+
+Recomendaciones para el servidor:
+
+- **Firewall:** abrí solo 22 (SSH, solo con clave), 80 y 443. Ojo: Docker publica puertos por su cuenta, así que revisá que otros contenedores del mismo servidor no expongan cosas que no querés.
+- **SSH:** desactivá el ingreso con contraseña y usá fail2ban.
+
+### ¿Ya tenés Traefik (u otro proxy) en el servidor?
+
+`docker-compose.prod.yml` trae su propio Traefik. Si ya tenés uno:
+
+1. Sacá el servicio `traefik` del compose.
+2. Conectá `rttys` y `portal` a la red de tu proxy.
+3. Dejá los mismos labels, cambiando `certresolver=le` por el tuyo.
+
+Tu proxy tiene que hacer esto:
+
+- **HTTP:**
+  - `PORTAL_HOST` → `portal:8000`, **menos `/hooks`**: esa ruta no se publica nunca.
+  - `GUI_HOST` → `portal:8000`.
+  - Con WebSockets habilitados.
+- **TCP con terminación TLS por SNI:** `DEVICE_HOST:443` → `rttys:5912` (TCP plano después del TLS).
+
+## Variables de `.env`
+
+| Variable | Para qué es |
+|---|---|
+| `PORTAL_HOST`, `GUI_HOST`, `DEVICE_HOST` | Los tres nombres DNS. |
+| `ACME_EMAIL` | Mail para Let's Encrypt. |
+| `RTTYS_PASSWORD` / `TRC_RTTYS_PASSWORD` | Contraseña interna de rttys (mismo valor). |
+| `HOOK_KEY` / `TRC_HOOK_KEY` | Clave con la que rttys llama a los hooks del portal (mismo valor). |
+| `TRC_PORTAL_KEY` | Clave que el portal le manda a rttys. rttys solo ejecuta comandos si la recibe. |
+| `TRC_SECRET_KEY` | Clave de cifrado de las contraseñas de los routers. **Hacele backup.** |
+| `TRC_ADMIN_USER` | Usuario del primer admin (por defecto `admin`). |
+| `TRC_DEVICE_PORT` | Puerto al que se conectan los routers (443 en producción). |
+| `TRC_POLL_SECONDS`, `TRC_INVENTORY_EVERY` | Opcionales. Frecuencia del chequeo de estado (20 s) y del inventario completo (900 s). |
+| `TRC_TRUSTED_PROXIES` | Opcional. Redes desde las que se confía en `X-Forwarded-For` (por defecto, las redes de Docker). |
+
+## Seguridad
+
+- **rttys no es público.** Su API y su proxy HTTP viven en una red interna. rttys consulta al portal:
+  - por cada equipo que se conecta (dev-hook: token, cliente, revocado);
+  - por cada comando (user-hook: clave del portal).
+- **Cuentas.**
+  - Contraseñas con scrypt.
+  - Sesiones del lado del servidor, en una cookie `__Host-` (HttpOnly, Secure, SameSite=Strict), que vencen por inactividad y por tiempo máximo.
+  - MFA TOTP con anti-replay.
+  - Límite de intentos de login y de MFA.
+- **Pedidos.** CSRF y chequeo de origen en todo POST. CSP estricta (sin JavaScript de terceros), HSTS, COOP/CORP y no se puede embeber.
+- **GUI de los routers.**
+  - Va en un subdominio aparte. Se abre con un pase de un solo uso (60 s) y la sesión dura 30 min sin uso u 8 h como máximo.
+  - Se borra el almacenamiento al pasar de un router a otro, se bloquean los service workers y las cookies del router no pueden salir al dominio padre.
+  - Se revalida en cada pedido y en cada WebSocket.
+- **Contraseñas de routers** cifradas (AES-256-GCM, atadas a cada equipo). Nunca van en el HTML, y cada vez que alguien las ve o las copia queda auditado.
+- **Aislamiento por cliente:** se aplica en el servidor, en cada página y llamada a la API.
+- **Auditoría:** ingresos, MFA, consolas, GUIs, comandos, contraseñas vistas o copiadas, cambios de usuarios, clientes y equipos, y equipos rechazados.
+
+Para reportar vulnerabilidades: [SECURITY.md](SECURITY.md).
+
+## Desarrollo y pruebas
+
+Para levantarlo en local:
+
+```bash
+./setup.sh --local
+docker compose up -d --build
+```
+
+- El portal queda en http://localhost:8080.
+- Los routers se conectan a `<IP>:5912`, sin TLS (solo para laboratorio). Al comando de alta agregale `--no-tls --port 5912`.
+
+En `tests/` hay pruebas de punta a punta: seguridad, aislamiento entre clientes, proxy de la GUI y sus WebSockets, contraseñas, rol soporte, test de velocidad, idiomas y más. Corren dentro del contenedor del portal, contra routers simulados (`sim/`: el agente real con datos falsos de GL.iNet).
+
+```bash
+docker build --platform linux/arm64 -f sim/Dockerfile -t trc-sim .
+docker compose cp tests/e2e_security.py portal:/tmp/t.py
+docker compose exec portal sh -c 'cd /srv && PYTHONPATH=/srv python /tmp/t.py'
+```
+
+La mayoría necesita un router simulado `lab/simgui1` online; ver el comentario al principio de cada archivo.
+
+## Notas y limitaciones
+
+- **Comandos de más de 30 s:** rttys corta los comandos a los 30 s. Para los largos está la opción "Correr en segundo plano", que deja la salida en `/tmp/trc-<ts>.log` del router.
+- **Test de velocidad:** se mide contra la red de Cloudflare (`speed.cloudflare.com`).
+- **Disponibilidad de los proyectos originales:** los repositorios de rtty/rttys ya no están en GitHub (verificado en 2026-11). Por eso el agente oficial verificado viene en [`agent/`](agent/) y la imagen de rttys está fijada por digest. Más detalle en [agent/README.md](agent/README.md).
+- **Marcas:** GL.iNet y GoodCloud son marcas de GL Technologies (Hong Kong) Ltd. Este proyecto no está afiliado a GL.iNet.
+
+## Licencia
+
+Ver [LICENSE](LICENSE). El agente (rtty-go) y rttys son © Jianhui Zhao, con licencia MIT.

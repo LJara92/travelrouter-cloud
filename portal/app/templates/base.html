@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ _("Panel") }}{% endblock %} · TravelRouter Cloud</title>
+<link rel="stylesheet" href="/static/app.css?v={{ av }}">
+<link rel="icon" type="image/png" href="/static/favicon.png"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><img class="icon" src="/static/icon.png" alt=""><span><img class="wm wm-dark" src="/static/wordmark-dark.png" alt="TravelRouter"><img class="wm wm-light" src="/static/wordmark-light.png" alt="TravelRouter"><br><small>{{ _("Cloud") }}</small></span></div>
+    <nav class="nav">
+      <a href="/" class="{{ 'on' if request.url.path == '/' or request.url.path.startswith('/d/') }}">{{ _("Equipos") }}</a>
+      {% if s.role == 'admin' %}
+      <a href="/jobs" class="{{ 'on' if request.url.path.startswith('/jobs') }}">{{ _("Comandos") }}</a>
+      <a href="/clients" class="{{ 'on' if request.url.path.startswith('/clients') }}">{{ _("Clientes") }}</a>
+      <a href="/users" class="{{ 'on' if request.url.path.startswith('/users') }}">{{ _("Usuarios") }}</a>
+      <a href="/audit" class="{{ 'on' if request.url.path.startswith('/audit') }}">{{ _("Auditoría") }}</a>
+      {% endif %}
+      <a href="/account" class="{{ 'on' if request.url.path.startswith('/account') }}">{{ _("Mi cuenta") }}</a>
+    </nav>
+    <div class="side-foot">
+      <b>{{ s.username }}</b>{{ _('Administrador') if s.role == 'admin' else _('Cliente · solo lectura') }}
+      <form method="post" action="/logout" class="mt"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+        <button class="btn btn-ghost btn-sm">{{ _("Cerrar sesión") }}</button></form>
+      <div class="langs">{% for code, label in (("en","English"),("es","Español")) %}<a href="/lang/{{ code }}?next={{ request.url.path }}" class="{{ 'on' if lang == code }}">{{ label }}</a>{% endfor %}</div>
+    </div>
+  </aside>
+  <main class="main">{% block content %}{% endblock %}</main>
+</div>
+<script src="/static/app.js?v={{ av }}"></script>
+</body>
+</html>

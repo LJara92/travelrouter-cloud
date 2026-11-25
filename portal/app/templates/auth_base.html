@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ _("Ingresar") }}{% endblock %} · TravelRouter Cloud</title>
+<link rel="stylesheet" href="/static/app.css?v={{ av }}">
+<link rel="icon" type="image/png" href="/static/favicon.png"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+</head>
+<body>{% block auth %}{% endblock %}<div class="langs auth-langs">{% for code, label in (("en","English"),("es","Español")) %}<a href="/lang/{{ code }}?next={{ request.url.path }}" class="{{ 'on' if lang == code }}">{{ label }}</a>{% endfor %}</div><script src="/static/app.js?v={{ av }}"></script></body>
+</html>

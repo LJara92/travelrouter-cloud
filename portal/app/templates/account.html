@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}{{ _("Mi cuenta") }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ _("Mi cuenta") }}</h1><p>{{ s.username }} · {{ _('Administrador') if s.role == 'admin' else _('Cliente (solo lectura)') }}</p></div></div>
+{% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ _(ok) }}</div>{% endif %}
+<div class="grid grid-2">
+  <div class="card card-pad"><h2>{{ _("Cambiar contraseña") }}</h2>
+    <form method="post" action="/account/password"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <div class="field"><label>{{ _("Actual") }}</label><input type="password" name="current" autocomplete="current-password" required></div>
+      <div class="field"><label>{{ _("Nueva (mín. 12, mayúsculas, minúsculas y números)") }}</label><input type="password" name="new" autocomplete="new-password" required></div>
+      <div class="field"><label>{{ _("Repetir nueva") }}</label><input type="password" name="new2" autocomplete="new-password" required></div>
+      <button class="btn">{{ _("Guardar") }}</button></form></div>
+  <div class="card card-pad"><h2>{{ _("Verificación en dos pasos") }}</h2>
+    {% if s.totp_enabled %}<p><span class="badge b-on">{{ _("Activa") }}</span></p><p class="muted">{{ _("Si perdés el teléfono, un administrador puede resetearla.") }}</p>
+    {% else %}<p><span class="badge b-warn">{{ _("Desactivada") }}</span></p><p><a class="btn" href="/mfa/setup">{{ _("Activar MFA") }}</a></p>{% endif %}
+  </div>
+</div>
+{% endblock %}

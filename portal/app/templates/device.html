@@ -1,0 +1,233 @@
+{% extends "base.html" %}{% block title %}{{ d.label or d.devid }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div><p><a href="/">{{ _("← Equipos") }}</a></p>
+    <div class="titlerow"><h1>{{ d.label or d.hostname or d.devid }}</h1>
+    <button type="button" class="pwbtn" data-toggle="renamebox" title="{{ _('Cambiar nombre') }}" aria-label="{{ _('Cambiar nombre') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    {% if pw %}
+    <span class="pwpill" data-pw data-url="/d/{{ d.grp }}/{{ d.devid }}/pw/reveal" data-csrf="{{ s.csrf }}" data-form="#pwedit"
+          data-t-copied="{{ _('Copiada') }}" data-t-error="{{ _('No se pudo') }}" role="group" aria-label="{{ _('Contraseña') }}" title="{{ _('Contraseña') }}">
+      {% if pw.set %}<span class="pwval">••••••••</span>
+      {% if not pw.copy_only %}<button type="button" class="pwbtn" data-act="ver" title="{{ _('Mostrar (se oculta sola en 30 s)') }}" aria-label="{{ _('Mostrar') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>{% endif %}
+      <button type="button" class="pwbtn" data-act="copiar" title="{{ _('Copiar') }}" aria-label="{{ _('Copiar') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+      {% else %}<span class="pwval pwempty">{{ _("sin cargar") }}</span>{% endif %}
+      {% if not pw.copy_only %}<button type="button" class="pwbtn" data-act="editar" title="{{ _('Editar') }}" aria-label="{{ _('Editar') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>{% endif %}
+    </span>
+    {% endif %}</div>
+    <p>{% if d.online %}<span class="badge b-on">{{ _("Online") }}</span>{% else %}<span class="badge b-off">{{ _("Offline") }}</span>{% endif %}
+    {% if d.revoked %}<span class="badge b-bad">{{ _("Revocado") }}</span>{% endif %} · {{ d.client or _('sin cliente asignado') }}</p></div>
+  {% if s.role == 'admin' or s.support %}
+  <div class="actions">
+  {% if s.role == 'admin' %}<a class="btn {{ 'btn-disabled' if not d.online }}" href="/d/{{ d.grp }}/{{ d.devid }}/term" target="_blank" rel="noopener">{{ _("Abrir consola") }}</a>{% endif %}
+  <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/gui" target="_blank"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <button class="btn" {{ 'disabled' if not d.online }}>{{ _("Abrir GUI web") }}</button></form>
+  {% if s.role == 'admin' %}<form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/refresh"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <button class="btn btn-ghost" {{ 'disabled' if not d.online }}>{{ _("Actualizar inventario") }}</button></form>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if pw and not pw.copy_only %}
+{% set pwmsg = {"pw_guardada": _("Contraseña guardada (cifrada)."), "pw_borrada": _("Contraseña borrada."),
+                "pw_invalida": _("Contraseña inválida: no puede estar vacía ni superar 128 caracteres.")} %}
+{% if msg in pwmsg %}<div class="flash {{ 'flash-bad' if msg == 'pw_invalida' else 'flash-ok' }}">{{ pwmsg[msg] }}</div>{% endif %}
+<div class="card card-pad pwedit" id="pwedit" hidden>
+  <h2>{{ _("Contraseña del router") }}</h2>
+  {% if not pw.ok %}<p class="flash flash-bad">{{ _("Falta configurar la clave de cifrado (TRC_SECRET_KEY) en el servidor.") }}</p>{% endif %}
+  <p class="muted">{{ _("La del panel web y de root. Se guarda cifrada; solo la ven los administradores y cada vez que alguien la muestra o la copia queda en la auditoría.") }}
+    {% if pw.set and pw.by %}<br>{{ _("Última modificación:") }} {{ pw.by }} · {{ pw.at | ts }}{% endif %}</p>
+  <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/pw" class="row">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}"><input type="hidden" name="action" value="save">
+    <div class="pwinput"><input id="pwnew" type="password" name="password" maxlength="128" autocomplete="new-password" required
+      placeholder="{{ _('Nueva contraseña') }}"><button type="button" class="pwbtn" data-toggle-pw="pwnew" aria-label="{{ _('Mostrar') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <button class="btn">{{ _("Guardar") }}</button>
+    <button type="button" class="btn btn-ghost" data-close="#pwedit">{{ _("Cancelar") }}</button>
+  </form>
+  {% if pw.set %}<form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/pw" class="mt" data-confirm="{{ _('¿Borrar la contraseña guardada de este router?') }}">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}"><input type="hidden" name="action" value="clear">
+    <button class="btn btn-ghost btn-sm">{{ _("Borrar la contraseña guardada") }}</button></form>{% endif %}
+</div>
+{% endif %}
+<div class="card card-pad" id="renamebox" hidden>
+  <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/name" class="row-form">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <div class="field grow"><label for="newname">{{ _("Nombre del equipo") }}</label>
+      <input id="newname" name="label" maxlength="80" value="{{ d.label or '' }}" placeholder="{{ d.hostname or d.devid }}"></div>
+    <button class="btn btn-sm">{{ _("Guardar") }}</button>
+  </form>
+  <p class="muted small">{{ _("Es el nombre que se ve en el portal. No cambia nada en el router. Si lo dejás vacío, se muestra el nombre del router.") }}</p>
+</div>
+{% if msg == "revinculado" %}<div class="flash flash-ok">{{ _("Listo: en su próxima conexión el equipo queda atado al token de alta actual de su cliente (reintenta solo cada pocos segundos).") }}</div>
+{% elif rej and not d.online %}<div class="flash flash-bad">{{ _("El servidor está rechazando a este equipo:") }} <b>{{ _(rej.detail) }}</b> ({{ rej.ts | ago }}).
+  {% if rej.detail == "token distinto al de su alta" %}{{ _("Si lo reinstalaste con un comando de alta nuevo, tocá «Re-vincular» en Administración.") }}{% endif %}</div>{% endif %}
+<div class="grid grid-2">
+  <div class="card card-pad"><h2>{{ _("Equipo") }}</h2>
+    <dl class="kv">
+      <dt>{{ _("Modelo") }}</dt><dd>{{ (d.model or '—') | upper }}</dd>
+      <dt>{{ _("Firmware") }}</dt><dd>{{ d.fw or '—' }}</dd>
+      <dt>{{ _("MAC") }}</dt><dd class="mono">{{ d.mac or '—' }}</dd>
+      <dt>{{ _("Hostname") }}</dt><dd>{{ d.hostname or '—' }}</dd>
+      <dt>{{ _("ID GoodCloud") }}</dt><dd class="mono">{{ d.ddns or '—' }}</dd>
+      <dt>{{ _("ID remoto") }}</dt><dd class="mono">{{ d.grp }}/{{ d.devid }}</dd>
+    </dl></div>
+  <div class="card card-pad"><h2>{{ _("Firmware") }}</h2>
+    {% set fwl = {"current": _("Al día"), "outdated": _("Para actualizar"), "vulnerable": _("Vulnerable"), "unofficial": _("No oficial / beta"), "unknown": _("Sin datos")} %}
+    <dl class="kv">
+      <dt>{{ _("Estado") }}</dt><dd><span class="pill fw-{{ d.fw_status }}">{{ fwl[d.fw_status] }}</span></dd>
+      <dt>{{ _("Instalado") }}</dt><dd>{{ d.fw or '—' }} <span class="muted">{{ d.fw_build or '' }}</span></dd>
+      <dt>{{ _("Última estable") }}</dt><dd>{% if fwinfo.cat and fwinfo.cat.latest %}{{ fwinfo.cat.latest }} <span class="muted">({{ (fwinfo.cat.latest_build or '')[:10] }})</span>{% else %}—{% endif %}</dd>
+      <dt>{{ _("Mínimo seguro") }}</dt><dd>{{ fwinfo.min or '—' }} <span class="muted">{{ _("(incidente GoodCloud, 20/11/2026)") if fwinfo.min }}</span></dd>
+      {% if fwinfo.notes %}<dt>{{ _("Notas") }}</dt><dd><a href="{{ fwinfo.notes }}" target="_blank" rel="noopener noreferrer">dl.gl-inet.com</a></dd>{% endif %}
+      {% if ex.persist is not none %}<dt>{{ _("Agente") }}</dt><dd>{% if ex.persist %}<span class="pill fw-current">{{ _("Sobrevive a los upgrades") }}</span>{% else %}<span class="pill fw-outdated">{{ _("Se perdería al actualizar") }}</span>{% endif %}</dd>{% endif %}
+    </dl>
+    {% if up %}
+    {% set upmsg = {"up_offline": _("El equipo está offline."), "up_revocado": _("El equipo está revocado."),
+                    "up_sin_catalogo": _("No hay imagen oficial en el catálogo para este modelo."), "up_al_dia": _("El firmware ya está al día."),
+                    "up_sin_persistencia": _("Primero tocá «Reparar agente»: si no, el equipo desaparece del portal al actualizar.")} %}
+    {% if msg in upmsg %}<div class="flash flash-bad mt">{{ upmsg[msg] }}</div>{% endif %}
+    <div class="actions mt">
+      {% if ex.persist == false %}
+      <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/repair" data-confirm="{{ _('¿Reparar el agente en este router? Lo deja protegido para que sobreviva a las actualizaciones de firmware.') }}">
+        <input type="hidden" name="csrf" value="{{ s.csrf }}"><button class="btn btn-ghost" {{ 'disabled' if not d.online }}>{{ _("Reparar agente") }}</button></form>
+      {% endif %}
+      {% if up.ok %}
+      <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/upgrade" data-confirm="{{ _('¿Actualizar el firmware a') }} {{ up.version }}? {{ _('Usa la imagen oficial de GL.iNet, conserva la configuración y el router se reinicia (unos 3 a 5 minutos sin internet).') }}">
+        <input type="hidden" name="csrf" value="{{ s.csrf }}"><button class="btn">{{ _("Actualizar firmware a") }} {{ up.version }}</button></form>
+      {% elif up.why == "sin_persistencia" %}<span class="muted">{{ _("Para actualizar desde acá, primero reparar el agente.") }}</span>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="card card-pad"><h2>{{ _("Conexión") }}</h2>
+    <dl class="kv">
+      <dt>{{ _("IP pública") }}</dt><dd class="mono">{{ d.public_ip or '—' }}</dd>
+      <dt>{{ _("IP WAN") }}</dt><dd class="mono">{{ d.wan_ip or '—' }}</dd>
+      <dt>{{ _("Conectado desde") }}</dt><dd>{{ d.connected_since | ts if d.online else '—' }}</dd>
+      <dt>{{ _("Última vez visto") }}</dt><dd>{{ d.last_seen | ago }} <span class="muted">({{ d.last_seen | ts }})</span></dd>
+      <dt>{{ _("Uptime") }}</dt><dd>{{ d.uptime | dur }}</dd>
+      <dt>{{ _("Inventario") }}</dt><dd>{{ d.inv_at | ago }}</dd>
+    </dl></div>
+  <div class="card card-pad"><h2>{{ _("Red y VPN") }}</h2>
+    {% if not ex.at %}<p class="muted">{{ _("Todavía sin datos: tocá «Actualizar inventario».") }}</p>{% else %}
+    <dl class="kv">
+      <dt>{{ _("Conexión a internet") }}</dt><dd>{{ _(ex.uplink_name) if ex.uplink_name else '—' }} <span class="muted mono">{{ ex.uplink_dev or '' }}</span></dd>
+      <dt>{{ _("Protocolo") }}</dt><dd>{{ (ex.wan_proto or '—') | upper }}</dd>
+      <dt>{{ _("Gateway") }}</dt><dd class="mono">{{ ex.wan_gw or '—' }}</dd>
+      <dt>{{ _("DNS") }}</dt><dd class="mono">{{ ex.wan_dns | join(', ') if ex.wan_dns else '—' }}</dd>
+      <dt>{{ _("Clientes (DHCP)") }}</dt><dd>{{ ex.clients if ex.clients is not none else '—' }}</dd>
+      <dt>{{ _("WiFi") }}</dt><dd>{% set on = ex.wifi | selectattr("on") | list %}{% if on %}{% for w in on %}<span class="pill">{{ w.ssid }}</span> {% endfor %}{% else %}—{% endif %}</dd>
+    </dl>
+    {% for v in ex.vpn %}
+    <div class="vpnbox {{ 'vpn-on' if v.connected else ('vpn-off' if v.enabled else 'vpn-idle') }}">
+      <div class="vpnhead"><b>{{ v.tunnel or v.iface }}</b>
+        {% if v.connected %}<span class="pill fw-current">{{ _("Conectada") }}</span>
+        {% elif v.enabled %}<span class="pill fw-vulnerable">{{ _("Desconectada") }}</span>
+        {% else %}<span class="pill">{{ _("Inactiva (apagada en el panel)") }}</span>{% endif %}
+        {% if v.killswitch %}<span class="pill">Kill switch</span>{% endif %}<span class="muted">{{ v.type }}</span></div>
+      <dl class="kv">
+        <dt>{{ _("Perfil") }}</dt><dd>{{ v.profile or '—' }} {% if v.group %}<span class="muted">· {{ v.group }}</span>{% endif %}</dd>
+        <dt>{{ _("IP virtual") }}</dt><dd class="mono">{{ v.ip or '—' }}</dd>
+        <dt>{{ _("Servidor") }}</dt><dd class="mono">{{ v.endpoint or '—' }}</dd>
+        {% if v.handshake_ago is not none %}<dt>{{ _("Último contacto") }}</dt><dd>{{ v.handshake_ago | dur }} {{ _("antes del inventario") }}</dd>{% endif %}
+        {% if v.rx is not none %}<dt>{{ _("Tráfico") }}</dt><dd>↓ {{ v.rx | bytes }} · ↑ {{ v.tx | bytes }}</dd>{% endif %}
+      </dl>
+    </div>
+    {% else %}{% if not ex.servers %}<p class="muted mt">{{ _("Sin VPN cliente configurada.") }}</p>{% endif %}{% endfor %}
+    {% for x in ex.servers or [] %}
+    <div class="vpnbox srv {{ '' if x.active else 'srv-down' }}">
+      <div class="vpnhead"><b>{{ _("Servidor VPN") }}</b>
+        {% if x.active %}<span class="pill srv-on">SERVER</span>{% elif x.enabled %}<span class="pill fw-vulnerable">{{ _("Caído") }}</span>{% else %}<span class="pill">{{ _("Apagado") }}</span>{% endif %}
+        <span class="muted">{{ x.type }}</span></div>
+      <dl class="kv">
+        {% if x.port %}<dt>{{ _("Puerto") }}</dt><dd class="mono">{{ x.port }}</dd>{% endif %}
+        {% if x.subnet %}<dt>{{ _("Red de la VPN") }}</dt><dd class="mono">{{ x.subnet }}</dd>{% endif %}
+        {% if x.type == "WireGuard" %}<dt>{{ _("Equipos conectados") }}</dt><dd><b>{{ x.online }}</b> {{ _("de") }} {{ x.peers | length }} {{ _("configurados") }}</dd>{% endif %}
+      </dl>
+      {% if x.peers %}
+      <ul class="peers">
+      {% for pe in x.peers %}<li><span class="dot {{ 'on' if pe.connected }}"></span><div><b>{{ pe.name or '—' }}</b>
+        <div class="sub"><span class="mono">{{ (pe.ip or '—').split('/')[0] }}</span> ·
+          {% if pe.handshake_ago is none %}{{ _("nunca se conectó") }}{% elif pe.handshake_ago < 60 %}{{ _("contacto hace menos de 1 min") }}{% else %}{{ _("último contacto hace") }} {{ pe.handshake_ago | dur }}{% endif %}
+          {% if pe.rx or pe.tx %}· ↓ {{ pe.rx | bytes }} ↑ {{ pe.tx | bytes }}{% endif %}</div></div></li>{% endfor %}
+      </ul>{% endif %}
+    </div>
+    {% endfor %}
+    <p class="muted small">{{ _("Datos del último inventario") }} ({{ ex.at | ago }}).</p>
+    {% endif %}
+  </div>
+</div>
+{% set stmsg = {"st_offline": _("El equipo está offline: no se puede medir."), "st_espera": _("Esperá un minuto entre un test y el siguiente.")} %}
+<div class="card card-pad mt" id="speed"><h2>{{ _("Test de velocidad") }}</h2>
+  <p class="muted">{{ _("Lo corre el propio travel router contra Internet: mide la conexión del lugar (WiFi del hotel, fibra, celular), sin pasar por tu compu ni por la VPN.") }}</p>
+  {% if msg in stmsg %}<div class="flash flash-bad">{{ stmsg[msg] }}</div>{% endif %}
+  {% set last = st[0] if st else none %}
+  {% if last %}
+    {% if last.error %}<div class="flash flash-bad">{{ _("El último test no pudo completarse:") }} {{ {"sin_curl": _("el router no tiene curl."), "sin_internet": _("el router no tiene salida a Internet."), "sin_respuesta": _("el router no respondió a tiempo."), "sin_resultado": _("no se pudo medir la velocidad.")}.get(last.error, last.error) }} <span class="muted">({{ last.ts | ago }})</span></div>
+    {% else %}
+    {% set colo = last.colo %}{% if colo is mapping %}{% set colo = (colo.city or '') ~ (' · ' ~ colo.iata if colo.iata else '') %}{% endif %}
+    <div class="speed">
+      <div class="speed-box sb-down"><span class="speed-lbl"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>{{ _("Bajada") }}</span>
+        <span class="speed-num"><span class="speed-val">{{ "%.1f" | format(last.dl / 1e6) if last.dl else "—" }}</span><span class="speed-unit">Mbps</span></span></div>
+      <div class="speed-box sb-up"><span class="speed-lbl"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>{{ _("Subida") }}</span>
+        <span class="speed-num"><span class="speed-val">{{ "%.1f" | format(last.ul / 1e6) if last.ul else "—" }}</span><span class="speed-unit">Mbps</span></span></div>
+      <div class="speed-box sb-ping"><span class="speed-lbl"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ _("Latencia") }}</span>
+        <span class="speed-num"><span class="speed-val">{{ "%.0f" | format(last.ping) if last.ping is not none else "—" }}</span><span class="speed-unit">ms</span></span></div>
+    </div>
+    <dl class="kv mt">
+      <dt>{{ _("Medido") }}</dt><dd>{{ last.ts | ago }} <span class="muted">· {{ last.ts | ts }} · {{ last.username }}</span></dd>
+      {% if last.isp %}<dt>{{ _("Proveedor") }}</dt><dd>{{ last.isp }}{% if last.place %} <span class="muted">· {{ last.place }}</span>{% endif %}{% if last.ip %} <span class="muted mono">· {{ last.ip }}</span>{% endif %}</dd>{% endif %}
+      {% if last.uplink %}<dt>{{ _("Conexión") }}</dt><dd>{{ _(last.uplink) }}</dd>{% endif %}
+      {% if last.jitter is not none %}<dt>{{ _("Variación / pérdida") }}</dt><dd>{{ last.jitter }} ms · {{ "%.0f" | format(last.loss or 0) }} %</dd>{% endif %}
+      {% if colo %}<dt>{{ _("Servidor") }}</dt><dd>Cloudflare <span class="muted">· {{ colo }}</span></dd>{% endif %}
+      {% if last.used %}<dt>{{ _("Datos usados") }}</dt><dd>{{ last.used | bytes }}</dd>{% endif %}
+    </dl>
+    {% endif %}
+  {% else %}<p class="muted">{{ _("Todavía no se hizo ningún test en este equipo.") }}</p>{% endif %}
+  <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/speedtest" class="mt" data-busy="{{ _('Midiendo… (unos 20 segundos, no cierres la página)') }}"
+        {% if ex.uplink_name in ("Celular", "Tethering (USB)") %}data-confirm="{{ _('El router está conectado por datos móviles: el test puede consumir entre 50 y 300 MB. ¿Seguir?') }}"{% endif %}>
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <button class="btn" {{ 'disabled' if not d.online or d.revoked }}>{{ _("Medir velocidad ahora") }}</button>
+    {% if not d.online %}<span class="muted st-note">{{ _("El equipo está offline.") }}</span>{% elif st_wait %}<span class="muted st-note">{{ _("Podés repetirlo en un minuto.") }}</span>{% endif %}
+  </form>
+  {% if st | length > 1 %}
+  <h3 class="mt">{{ _("Tests anteriores") }}</h3>
+  <table class="small"><thead><tr><th>{{ _("Fecha") }}</th><th>{{ _("Bajada") }}</th><th>{{ _("Subida") }}</th><th>{{ _("Latencia") }}</th><th>{{ _("Conexión") }}</th></tr></thead><tbody>
+  {% for t in st[1:] %}<tr><td>{{ t.ts | ts }}</td>{% if t.error %}<td colspan="3" class="muted">{{ _("sin resultado") }}</td>{% else %}<td>{{ "%.1f" | format(t.dl / 1e6) if t.dl else "—" }} Mbps</td><td>{{ "%.1f" | format(t.ul / 1e6) if t.ul else "—" }} Mbps</td><td>{{ "%.0f" | format(t.ping) if t.ping is not none else "—" }} ms</td>{% endif %}<td>{{ _(t.uplink) if t.uplink else "—" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+</div>
+{% if s.role == 'admin' %}
+<div class="grid grid-2 mt">
+  <div class="card card-pad"><h2>{{ _("Ejecutar comando") }} <span class="muted">{{ _("(como root)") }}</span></h2>
+    <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/cmd" data-confirm="{{ _("¿Ejecutar este comando en el equipo?") }}">
+      <input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <div class="field"><textarea name="cmd" placeholder="{{ _("uptime; cat /etc/glversion") }}" required>{{ last_cmd or '' }}</textarea></div>
+      <div class="field"><label class="check"><input type="checkbox" name="bg" value="1"> {{ _("Correr en segundo plano (para comandos de más de 30 s, como un script largo o una actualización)") }}</label></div>
+      <button class="btn" {{ 'disabled' if not d.online }}>{{ _("Ejecutar") }}</button>
+      <span class="muted">{{ _("Queda registrado en la auditoría.") }}</span>
+    </form>
+    {% if result %}
+    <div class="mt"><p class="muted">{{ _("Código de salida:") }} <b>{{ result.code if result.code is not none else 'error' }}</b></p>
+      <pre class="out">{{ result.out }}{% if result.err %}
+--- stderr ---
+{{ result.err }}{% endif %}</pre></div>
+    {% endif %}
+  </div>
+  <div class="card card-pad"><h2>{{ _("Administración") }}</h2>
+    <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/edit">
+      <input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <div class="field"><label>{{ _("Nombre visible") }}</label><input name="label" value="{{ d.label or '' }}" placeholder="{{ _("Ej.: Oficina Lagos") }}"></div>
+      <div class="field"><label>{{ _("Cliente") }}</label><select name="client_id"><option value="0">{{ _("— sin asignar —") }}</option>
+        {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if d.client_id == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label class="check"><input type="checkbox" name="revoked" value="1" {{ 'checked' if d.revoked }}> {{ _("Revocar: no puede volver a conectarse") }}</label></div>
+      <button class="btn btn-ghost">{{ _("Guardar") }}</button>
+    </form>
+    <form method="post" action="/d/{{ d.grp }}/{{ d.devid }}/rebind" class="mt" data-confirm="{{ _('¿Re-vincular este equipo? En su próxima conexión quedará atado al token de alta ACTUAL de su cliente. Usalo solo si lo reinstalaste vos con un comando nuevo.') }}">
+      <input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <button class="btn btn-ghost btn-sm">{{ _("Re-vincular (reinstalado con un comando nuevo)") }}</button></form>
+    {% if hist %}<h2 class="mt">{{ _("Actividad") }}</h2>
+    <table><tbody>{% for h in hist %}<tr><td class="sub">{{ h.ts | ts }}</td><td>{{ h.username }}</td><td>{{ h.action | action }}</td>
+      <td class="mono">{{ (h.detail or '')[:60] }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% if pw %}<script src="/static/pw.js?v={{ av }}"></script>{% endif %}
+{% endblock %}

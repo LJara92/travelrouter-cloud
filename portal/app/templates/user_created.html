@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}{{ _("Usuario") }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/users">{{ _("← Usuarios") }}</a></p><h1>{{ _('Nueva contraseña') if reset else _('Usuario creado') }}: {{ username }}</h1>
+  <p>{{ _("Contraseña temporal. Pasala por un canal seguro:") }} <b>{{ _("no se vuelve a mostrar") }}</b>{{ _(". Puede cambiarla en \"Mi cuenta\".") }}</p></div></div>
+<div class="card card-pad"><div class="row"><div class="secret" id="pw">{{ pw }}</div>
+  <div class="right"><button class="btn btn-ghost btn-sm" data-copy="pw">{{ _("Copiar") }}</button></div></div></div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}{{ _("Clientes de") }} {{ u.username }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/users">{{ _("← Usuarios") }}</a></p><h1>{{ _("Clientes de") }} {{ u.username }}</h1>
+  <p>{{ _("Este usuario ve, en modo lectura, los equipos de todos los clientes marcados. Al guardar se cierran sus sesiones abiertas.") }}</p></div></div>
+{% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
+<div class="card card-pad">
+  <form method="post" action="/users/{{ u.id }}/clients"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+    {% include "_client_picker.html" %}
+    <div class="row mt"><div class="right"><button class="btn">{{ _("Guardar") }}</button></div></div>
+  </form>
+</div>
+{% endblock %}

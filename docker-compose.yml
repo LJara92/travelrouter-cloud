@@ -1,0 +1,27 @@
+# TravelRouter Cloud — modo local / pruebas (sin TLS). Producción: docker-compose.prod.yml
+#   portal: http://localhost:8080   ·   routers: <IP de esta máquina>:5912 (sin TLS, solo para laboratorio)
+services:
+  rttys:
+    image: zhaojh329/rttys:5.6.0@sha256:730c592759fcd86622c9de66e18406e54d0b169f31b81cb5a12695a1cf73e50a
+    command: ["run", "-c", "/etc/rttys.conf"]
+    volumes: ["./rttys/rttys.conf:/etc/rttys.conf:ro"]
+    networks: [backend]
+    ports: ["${DEVICE_BIND:-127.0.0.1}:5912:5912"]   # conexión de los routers
+    restart: unless-stopped
+  portal:
+    build: {context: ., dockerfile: portal/Dockerfile}
+    env_file: .env
+    environment:
+      TRC_RTTYS_URL: http://rttys:5913
+      TRC_SECURE_COOKIES: "0"
+      TRC_PUBLIC_URL: http://localhost:8080
+      TRC_GUI_HOST: gui.localhost:8080
+      TRC_GUI_SCHEME: http
+    volumes: ["portal-data:/data"]
+    networks: [backend]
+    ports: ["127.0.0.1:8080:8000"]
+    restart: unless-stopped
+networks:
+  backend: {}
+volumes:
+  portal-data: {}

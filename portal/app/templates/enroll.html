@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}{{ _("Alta de equipos") }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/clients">{{ _("← Clientes") }}</a></p><h1>{{ name }}: {{ _("alta de equipos") }}</h1>
+  <p>{{ _('Comando de alta nuevo generado.') if rotated else _('Cliente creado.') }} {{ _("Guardá el token ahora:") }} <b>{{ _("no se vuelve a mostrar") }}</b> {{ _("(solo se guarda su hash).") }}</p></div></div>
+<div class="card card-pad">
+  <h2>{{ _("Token de alta") }}</h2>
+  <div class="row"><div class="secret" id="tok">{{ e.token }}</div><div class="right"><button class="btn btn-ghost btn-sm" data-copy="tok">{{ _("Copiar") }}</button></div></div>
+  <h2 class="mt">{{ _("Instalar en cada router de este cliente") }}</h2>
+  <p class="muted">{{ _("Pegalo en la terminal del router (SSH o Remote SSH de GoodCloud) como root. Baja el agente oficial, verifica su firma y lo deja como servicio.") }}</p>
+  <pre class="out" id="cmdline">wget -qO /tmp/tr-install.sh {{ e.url }}/install.sh && sh /tmp/tr-install.sh --server {{ e.host }} --port {{ e.port }} --dist {{ e.url }}/dist --group {{ e.slug }} --token {{ e.token }}</pre>
+  <p class="mt"><button class="btn btn-ghost btn-sm" data-copy="cmdline">{{ _("Copiar comando") }}</button></p>
+</div>
+{% endblock %}

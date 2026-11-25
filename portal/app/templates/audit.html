@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{ _("Auditoría") }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ _("Auditoría") }}</h1><p>{{ _("Ingresos, comandos y cambios. Últimos 300 eventos.") }}</p></div></div>
+<div class="card table-wrap"><table>
+  <thead><tr><th>{{ _("Fecha") }}</th><th>{{ _("Usuario") }}</th><th>{{ _("Acción") }}</th><th>{{ _("Objetivo") }}</th><th>{{ _("Detalle") }}</th><th>{{ _("IP") }}</th></tr></thead>
+  <tbody>{% for a in rows %}<tr>
+    <td>{{ a.ts | ts }}</td><td>{{ a.username }}</td>
+    <td>{% if 'fallido' in a.action or 'bloqueado' in a.action or 'rechaz' in a.action %}<span class="badge b-bad b-plain">{{ a.action | action }}</span>{% else %}{{ a.action | action }}{% endif %}</td>
+    <td class="mono">{{ a.target or '' }}</td><td class="mono">{{ (a.detail or '')[:80] }}</td><td class="mono">{{ a.ip or '' }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% endblock %}

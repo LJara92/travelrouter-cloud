@@ -1,0 +1,18 @@
+{% extends "auth_base.html" %}{% block title %}{{ _("Configurar MFA") }}{% endblock %}
+{% block auth %}
+<div class="auth"><div class="card">
+  <div class="brand"><img class="icon" src="/static/icon.png" alt=""><img class="wm wm-dark" src="/static/wordmark-dark.png" alt="TravelRouter"><img class="wm wm-light" src="/static/wordmark-light.png" alt="TravelRouter"></div>
+  <h1>{{ _("Activá la verificación en dos pasos") }}</h1>
+  <p class="lead">{% if forced %}{{ _("Es obligatoria para tu cuenta.") }} {% endif %}{{ _("Escaneá el código con Google Authenticator, 1Password, Authy o similar.") }}</p>
+  {% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
+  <div class="qr">{{ qr | safe }}</div>
+  <p class="muted center">{{ _("o ingresá la clave a mano:") }}</p>
+  <div class="secret center">{{ secret }}</div>
+  <form method="post" action="/mfa/setup" class="mt">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <div class="field"><label>{{ _("Código que muestra la app") }}</label>
+      <input class="otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus></div>
+    <button class="btn" type="submit">{{ _("Activar") }}</button>
+  </form>
+</div></div>
+{% endblock %}

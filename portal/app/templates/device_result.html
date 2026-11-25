@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/d/{{ d.grp }}/{{ d.devid }}">← {{ d.label or d.hostname or d.devid }}</a></p><h1>{{ title }}</h1></div></div>
+<div class="card card-pad">
+  <p class="muted">{{ _("Código de salida:") }} <b>{{ result.code if result.code is not none else 'error' }}</b></p>
+  <pre class="out">{{ result.out }}{% if result.err %}
+--- stderr ---
+{{ result.err }}{% endif %}</pre>
+  <p class="mt"><a class="btn btn-ghost" href="/d/{{ d.grp }}/{{ d.devid }}">{{ _("Volver al equipo") }}</a></p>
+</div>
+{% endblock %}

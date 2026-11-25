@@ -1,0 +1,79 @@
+# TravelRouter Cloud — producción en un VPS propio.
+# Traefik publica 80/443 y saca los certificados de Let's Encrypt solo; rttys y el portal no publican puertos.
+#   https://${PORTAL_HOST}        portal web
+#   https://${GUI_HOST}           GUI web de los routers (subdominio aparte, aislado del portal)
+#   ${DEVICE_HOST}:443 (TLS)      conexión de los routers (Traefik enruta por SNI hacia rttys)
+# Configuración: ./setup.sh genera el .env (dominios, mail para Let's Encrypt y secretos).
+services:
+  traefik:
+    image: traefik:v3.6
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=trc_proxy
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --log.level=WARN
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [proxy]
+    restart: unless-stopped
+
+  rttys:
+    image: zhaojh329/rttys:5.6.0@sha256:730c592759fcd86622c9de66e18406e54d0b169f31b81cb5a12695a1cf73e50a
+    command: ["run", "-c", "/etc/rttys.conf"]
+    volumes: ["./rttys/rttys.conf:/etc/rttys.conf:ro"]
+    networks: [backend, proxy]
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.tcp.routers.trc-devices.rule=HostSNI(`${DEVICE_HOST}`)
+      - traefik.tcp.routers.trc-devices.entrypoints=websecure
+      - traefik.tcp.routers.trc-devices.tls=true
+      - traefik.tcp.routers.trc-devices.tls.certresolver=le
+      - traefik.tcp.routers.trc-devices.service=trc-devices
+      - traefik.tcp.services.trc-devices.loadbalancer.server.port=5912
+
+  portal:
+    build: {context: ., dockerfile: portal/Dockerfile}
+    env_file: .env
+    environment:
+      TRC_RTTYS_URL: http://rttys:5913
+      TRC_SECURE_COOKIES: "1"
+      TRC_IP_FROM_INVENTORY: "1"
+      TRC_PUBLIC_URL: https://${PORTAL_HOST}
+      TRC_DEVICE_HOST: ${DEVICE_HOST}
+      TRC_DEVICE_PORT: "443"
+      TRC_GUI_HOST: ${GUI_HOST}
+      TRC_GUI_SCHEME: https
+    volumes: ["portal-data:/data"]
+    networks: [backend, proxy]
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.trc-portal.loadbalancer.server.port=8000
+      # /hooks solo lo usa rttys por la red interna: nunca se publica
+      - traefik.http.routers.trc-portal.rule=Host(`${PORTAL_HOST}`) && !PathPrefix(`/hooks`)
+      - traefik.http.routers.trc-portal.entrypoints=websecure
+      - traefik.http.routers.trc-portal.tls.certresolver=le
+      - traefik.http.routers.trc-portal.service=trc-portal
+      - traefik.http.routers.trc-gui.rule=Host(`${GUI_HOST}`)
+      - traefik.http.routers.trc-gui.entrypoints=websecure
+      - traefik.http.routers.trc-gui.tls.certresolver=le
+      - traefik.http.routers.trc-gui.service=trc-portal
+
+networks:
+  backend:
+    internal: true        # sin salida a internet: solo portal <-> rttys
+  proxy:
+    name: trc_proxy
+volumes:
+  portal-data: {}
+  letsencrypt: {}

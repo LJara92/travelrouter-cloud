@@ -1,0 +1,8 @@
+addr-dev: :5912
+addr-user: :5913
+# sin token global: cada equipo lo valida el portal (token por cliente) vía dev-hook
+password: ${RTTYS_PASSWORD}
+local-auth: true
+dev-hook-url: http://portal:8000/hooks/device?k=${HOOK_KEY}
+user-hook-url: http://portal:8000/hooks/user?k=${HOOK_KEY}
+addr-http-proxy: :5914

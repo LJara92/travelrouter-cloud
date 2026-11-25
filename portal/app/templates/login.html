@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}{% block title %}{{ _("Ingresar") }}{% endblock %}
+{% block auth %}
+<div class="auth"><div class="card">
+  <div class="brand"><img class="icon" src="/static/icon.png" alt=""><img class="wm wm-dark" src="/static/wordmark-dark.png" alt="TravelRouter"><img class="wm wm-light" src="/static/wordmark-light.png" alt="TravelRouter"></div>
+  <h1>{{ _("Ingresar") }}</h1><p class="lead">{{ _("Administración remota de tus routers") }}</p>
+  {% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
+  <form method="post" action="/login" autocomplete="on">
+    <div class="field"><label for="u">{{ _("Usuario") }}</label><input id="u" name="username" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="p">{{ _("Contraseña") }}</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">{{ _("Continuar") }}</button>
+  </form>
+</div></div>
+{% endblock %}

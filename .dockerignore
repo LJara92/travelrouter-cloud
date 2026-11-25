@@ -1,0 +1,7 @@
+*
+!portal/requirements.txt
+!portal/app
+!agent/rtty-go-*
+!agent/SHA256SUMS
+**/__pycache__
+!sim/entrypoint.sh

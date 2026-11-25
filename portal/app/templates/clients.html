@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}{{ _("Clientes") }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ _("Clientes") }}</h1><p>{{ _("Cada cliente es un grupo: sus equipos se conectan con su token de alta.") }}</p></div></div>
+{% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
+<div class="card table-wrap">
+  <table><thead><tr><th>{{ _("Cliente") }}</th><th>{{ _("Identificador") }}</th><th>{{ _("Equipos") }}</th><th>{{ _("Online") }}</th><th>{{ _("Creado") }}</th><th></th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+    <tr><td><a href="/?client={{ c.id }}"><b>{{ c.name }}</b></a></td><td class="mono">{{ c.slug }}</td>
+      <td>{{ c.n }}</td><td>{% if c.on_ %}<span class="badge b-on">{{ c.on_ }}</span>{% else %}<span class="badge b-off">0</span>{% endif %}</td>
+      <td>{{ c.created_at | ts }}</td>
+      <td class="right"><form method="post" action="/clients/{{ c.id }}/rotate" class="inline"
+          data-confirm="{{ _("¿Generar un comando de alta nuevo? Los equipos ya instalados de este cliente siguen funcionando; el comando anterior deja de servir para equipos nuevos.") }}">
+        <input type="hidden" name="csrf" value="{{ s.csrf }}"><button class="btn btn-ghost btn-sm">{{ _("Generar comando de alta") }}</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">{{ _("Todavía no hay clientes.") }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+<div class="card card-pad mt"><h2>{{ _("Nuevo cliente") }}</h2>
+  <form method="post" action="/clients"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <div class="row">
+      <div><label>{{ _("Nombre") }}</label><input name="name" placeholder="{{ _("Ej.: Acme") }}" required></div>
+      <div><label>{{ _("Identificador (grupo)") }}</label><input name="slug" placeholder="{{ _("acme") }}" pattern="[a-z0-9][a-z0-9-]{1,15}" maxlength="16" required></div>
+      <div class="right"><button class="btn">{{ _("Crear cliente") }}</button></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

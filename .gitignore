@@ -1,0 +1,11 @@
+# secretos y config generada
+.env
+rttys/rttys.conf
+*.secret
+*-PASSWORD*.txt
+# python / sistema
+__pycache__/
+*.pyc
+.DS_Store
+# binarios del simulador (se bajan al compilar)
+sim/rtty
