@@ -25,7 +25,7 @@
 </div>
 {% if s.role == 'admin' %}
 <details class="card card-pad mt" id="batch">
-  <summary>{{ _("Enviar comando a varios equipos") }}</summary>
+  <summary data-open="{{ _('Abrir') }}" data-close="{{ _('Cerrar') }}">{{ _("Enviar comando a varios equipos") }}</summary>
   <form method="post" action="/batch" id="batchform" data-confirm="{{ _("¿Ejecutar este comando como root en todos los equipos del alcance elegido?") }}">
     <input type="hidden" name="csrf" value="{{ s.csrf }}">
     <div id="batchtargets"></div>

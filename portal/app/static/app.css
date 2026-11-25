@@ -133,8 +133,8 @@ td pre.out { max-width: 640px; max-height: 220px; font-size: 12px; padding: 10px
 .toolbar .check { white-space: nowrap; }
 details.card > summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
 details.card > summary::-webkit-details-marker { display: none; }
-details.card > summary::after { content: "Abrir"; font-size: 12.5px; color: var(--brand); font-weight: 600; }
-details.card[open] > summary::after { content: "Cerrar"; }
+details.card > summary::after { content: attr(data-open); font-size: 12.5px; color: var(--brand); font-weight: 600; }
+details.card[open] > summary::after { content: attr(data-close); }
 details.card[open] > summary { margin-bottom: 14px; }
 .auth .btn { width: 100%; padding: 12px; }
 

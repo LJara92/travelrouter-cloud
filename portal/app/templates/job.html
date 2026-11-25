@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}{{ _("Trabajo") }} #{{ j.id }}{% endblock %}
 {% block content %}
 <div class="head"><div><p><a href="/jobs">{{ _("← Comandos") }}</a></p><h1>{{ _("Trabajo") }} #{{ j.id }}</h1>
-  <p>{{ j.username }} · {{ j.ts | ts }} · {{ j.scope }} · <span id="jobstatus" class="live">{{ _("en curso") }}</span></p></div></div>
+  <p>{{ j.username }} · {{ j.ts | ts }} · {{ j.scope | scope }} · <span id="jobstatus" class="live">{{ _("en curso") }}</span></p></div></div>
 <div class="card card-pad"><h2>{{ _("Comando") }}</h2><pre class="out">{{ j.cmd }}</pre></div>
 <div class="grid grid-4 mt">
   <div class="card stat"><div class="k">{{ _("Equipos") }}</div><div class="v">{{ j.total }}</div></div>

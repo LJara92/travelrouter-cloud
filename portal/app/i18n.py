@@ -3,6 +3,8 @@ LANGS = ("en", "es")
 DEFAULT = "en"
 
 EN = {
+    'Cerrar': 'Close',
+    'Abrir': 'Open',
     'nunca se conectó': 'never connected',
     'contacto hace menos de 1 min': 'last seen under 1 min ago',
     'último contacto hace': 'last seen',

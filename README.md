@@ -2,6 +2,8 @@
 
 **A self-hosted remote-management portal for GL.iNet travel routers.** It's an alternative to GoodCloud that runs on your own server.
 
+<img src="docs/screenshots/devices.png" alt="Fleet overview: status, firmware, VPN and VPN-server badges" width="100%">
+
 Routers keep an outbound, encrypted connection to your server, so they stay reachable behind hotel WiFi, CGNAT or 4G, with no port forwarding. From one web portal you can:
 
 - **Inventory**: online/offline status, model, firmware, MAC, public/WAN IP, uplink, WiFi, DHCP clients, VPN clients and VPN servers (WireGuard/OpenVPN).
@@ -17,6 +19,33 @@ Routers keep an outbound, encrypted connection to your server, so they stay reac
 > Spanish guide: **[README.es.md](README.es.md)**
 
 ---
+
+## Screenshots
+
+All the data in these screenshots is fictional, from a demo instance with simulated routers.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/device.png" alt="Device page: inventory, firmware status, the masked router password, network and VPN" width="100%"><br><sub>Device page: inventory, firmware status, the masked router password, network and VPN</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/vpn-server.png" alt="A router acting as WireGuard server: connected peers, last handshake, traffic" width="100%"><br><sub>A router acting as WireGuard server: connected peers, last handshake, traffic</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/speedtest.png" alt="Speed test run from the router itself, with history" width="100%"><br><sub>Speed test run from the router itself, with history</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/console.png" alt="Web console (shell) on the router, through the portal" width="100%"><br><sub>Web console (shell) on the router, through the portal</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/batch.png" alt="Batch command on all of a customer's routers, with per-device output" width="100%"><br><sub>Batch command on all of a customer's routers, with per-device output</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/enroll.png" alt="Customer enrollment: one command per router" width="100%"><br><sub>Customer enrollment: one command per router</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/users.png" alt="Users and roles: admin, support, customer (read-only), resellers" width="100%"><br><sub>Users and roles: admin, support, customer (read-only), resellers</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/customer-view.png" alt="What a customer or reseller sees: only their routers" width="100%"><br><sub>What a customer or reseller sees: only their routers</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/audit.png" alt="Audit log" width="100%"><br><sub>Audit log</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/login.png" alt="Sign-in, with TOTP MFA" width="100%"><br><sub>Sign-in, with TOTP MFA</sub></td>
+</tr>
+</table>
 
 ## How it works
 

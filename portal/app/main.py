@@ -165,6 +165,25 @@ def _action(ctx, code):
 tpl.env.filters["action"] = _action
 
 
+_SCOPE_EN = ((r"^cliente: ", "client: "), (r"^toda la flota online", "entire online fleet"),
+             (r"^(\d+) seleccionados", r"\1 selected"), (r" · 2do plano", " · background"),
+             (r"^actualizar firmware a ", "upgrade firmware to "), (r"^reparar agente · (\d+) equipos", r"repair agent · \1 devices"),
+             (r"^actualizar (\S+) a (\S+) · (\d+) equipos", r"upgrade \1 to \2 · \3 devices"))
+
+
+@pass_context
+def _scope(ctx, text):
+    """El alcance de un trabajo se guarda en español; en inglés se traducen sus partes fijas."""
+    if not text or ctx.get("lang", i18n.DEFAULT) == "es":
+        return text
+    for pat, rep in _SCOPE_EN:
+        text = re.sub(pat, rep, text)
+    return text
+
+
+tpl.env.filters["scope"] = _scope
+
+
 def lang_of(request: Request, s=None) -> str:
     """Idioma: el elegido por el usuario; si no, la cookie; si no, el del navegador."""
     if s is not None and s["lang"] in i18n.LANGS:

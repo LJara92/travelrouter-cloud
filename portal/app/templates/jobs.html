@@ -5,7 +5,7 @@
 <div class="card table-wrap"><table>
   <thead><tr><th>#</th><th>{{ _("Fecha") }}</th><th>{{ _("Usuario") }}</th><th>{{ _("Alcance") }}</th><th>{{ _("Comando") }}</th><th>{{ _("Resultado") }}</th><th>{{ _("Estado") }}</th></tr></thead>
   <tbody>{% for j in rows %}{% set m = sums[j.id] %}<tr>
-    <td><a href="/jobs/{{ j.id }}">#{{ j.id }}</a></td><td>{{ j.ts | ts }}</td><td>{{ j.username }}</td><td>{{ j.scope }}</td>
+    <td><a href="/jobs/{{ j.id }}">#{{ j.id }}</a></td><td>{{ j.ts | ts }}</td><td>{{ j.username }}</td><td>{{ j.scope | scope }}</td>
     <td class="mono">{{ j.cmd[:60] }}</td>
     <td><span class="badge b-on b-plain">{{ m.get('ok', 0) }} {{ _('ok') }}</span> <span class="badge b-bad b-plain">{{ m.get('error', 0) }} {{ _('error') }}</span>
       <span class="badge b-off b-plain">{{ m.get('offline', 0) }} {{ _('offline') }}</span></td>

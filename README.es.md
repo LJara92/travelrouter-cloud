@@ -2,6 +2,8 @@
 
 **Portal de administración remota para travel routers GL.iNet, autoalojado.** Es una alternativa a GoodCloud que corre en tu propio servidor.
 
+<img src="docs/screenshots/devices.png" alt="Vista de la flota: estado, firmware, VPN y servidores VPN" width="100%">
+
 Cada router mantiene una conexión saliente y cifrada con tu servidor. Por eso funciona detrás del WiFi de un hotel, de CGNAT o de 4G, sin abrir puertos. Desde un portal web podés:
 
 - **Inventario:** online/offline, modelo, firmware, MAC, IP pública y WAN, uplink, WiFi, clientes DHCP, VPN cliente y **servidores VPN** (WireGuard/OpenVPN).
@@ -15,6 +17,33 @@ Cada router mantiene una conexión saliente y cifrada con tu servidor. Por eso f
 - **Idiomas:** inglés y español.
 
 ---
+
+## Capturas
+
+Todos los datos de las capturas son ficticios: salen de una instancia de demo con routers simulados.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/device.png" alt="Ficha del equipo: inventario, estado del firmware, contraseña del router tapada, red y VPN" width="100%"><br><sub>Ficha del equipo: inventario, estado del firmware, contraseña del router tapada, red y VPN</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/vpn-server.png" alt="Un router como servidor WireGuard: equipos conectados, último contacto y tráfico" width="100%"><br><sub>Un router como servidor WireGuard: equipos conectados, último contacto y tráfico</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/speedtest.png" alt="Test de velocidad corrido desde el propio router, con historial" width="100%"><br><sub>Test de velocidad corrido desde el propio router, con historial</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/console.png" alt="Consola web (shell) del router a través del portal" width="100%"><br><sub>Consola web (shell) del router a través del portal</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/batch.png" alt="Comando en lote a todos los routers de un cliente, con la salida de cada uno" width="100%"><br><sub>Comando en lote a todos los routers de un cliente, con la salida de cada uno</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/enroll.png" alt="Alta de un cliente: un comando por router" width="100%"><br><sub>Alta de un cliente: un comando por router</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/users.png" alt="Usuarios y roles: admin, soporte, cliente (lectura) y revendedores" width="100%"><br><sub>Usuarios y roles: admin, soporte, cliente (lectura) y revendedores</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/customer-view.png" alt="Lo que ve un cliente o revendedor: solo sus routers" width="100%"><br><sub>Lo que ve un cliente o revendedor: solo sus routers</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/audit.png" alt="Auditoría" width="100%"><br><sub>Auditoría</sub></td>
+<td width="50%" valign="top"><img src="docs/screenshots/login.png" alt="Ingreso, con MFA TOTP" width="100%"><br><sub>Ingreso, con MFA TOTP</sub></td>
+</tr>
+</table>
 
 ## Cómo funciona
 
