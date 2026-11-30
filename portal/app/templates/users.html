@@ -1,27 +1,43 @@
 {% extends "base.html" %}{% block title %}{{ _("Usuarios") }}{% endblock %}
 {% block content %}
-<div class="head"><div><h1>{{ _("Usuarios") }}</h1><p>{{ _("Los usuarios de solo lectura ven los equipos de los clientes que les asignes (uno, o varios si es un revendedor). Los administradores tienen MFA obligatorio.") }}</p></div></div>
+<div class="head"><div><h1>{{ _("Usuarios") }}</h1><p>{{ _("Los usuarios de solo lectura ven los equipos de los clientes que les asignes (uno, o varios si es un revendedor). Todos los usuarios tienen MFA obligatorio.") }}</p></div></div>
 {% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
-<div class="card table-wrap">
-  <table><thead><tr><th>{{ _("Usuario") }}</th><th>{{ _("Rol") }}</th><th>{{ _("Clientes") }}</th><th>{{ _("MFA") }}</th><th>{{ _("Estado") }}</th><th>{{ _("Último ingreso") }}</th><th></th></tr></thead>
+{% if msg == "mail_ok" %}<div class="alert alert-ok">{{ _("Mail de prueba enviado.") }}</div>{% elif msg == "mail_err" %}<div class="alert alert-err">{{ _("No se pudo mandar el mail de prueba.") }}</div>{% endif %}
+{% set pend = rows | selectattr('pending') | list %}
+{% if pend %}
+<div class="card card-pad pendbox"><h2>{{ _("Solicitudes de registro") }} <span class="badge b-warn">{{ pend | length }}</span></h2>
+  <p class="muted small">{{ _("Se registraron desde el login. Al aprobarlas quedan como solo lectura y sin equipos: después asignales sus clientes.") }}</p>
+  <table><tbody>{% for u in pend %}<tr><td><b>{{ u.username }}</b><div class="sub">{{ u.email or '—' }}</div></td><td class="sub">{{ u.created_at | ago }}</td>
+    <td class="right"><form method="post" action="/users/{{ u.id }}/action" class="inline"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <button name="action" value="approve" class="btn btn-sm">{{ _("Aprobar") }}</button></form>
+    <form method="post" action="/users/{{ u.id }}/action" class="inline" data-confirm="{{ _('¿Rechazar y borrar esta solicitud?') }}"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <button name="action" value="reject" class="btn btn-ghost btn-sm btn-del">{{ _("Rechazar") }}</button></form></td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<div class="card table-wrap {{ 'mt' if pend }}">
+  <table class="utbl"><thead><tr><th>{{ _("Usuario") }}</th><th>{{ _("Clientes") }}</th><th>{{ _("Avisos por mail") }}</th><th>{{ _("Estado") }}</th><th>{{ _("Último ingreso") }}</th><th></th></tr></thead>
   <tbody>
-  {% for u in rows %}
-    <tr><td><b>{{ u.username }}</b></td>
-      <td>{% if u.role == 'admin' %}<span class="badge b-warn b-plain">{{ _("Admin") }}</span>{% elif u.support %}<span class="badge b-on b-plain">{{ _("Soporte") }}</span>{% else %}<span class="badge b-off b-plain">{{ _("Solo lectura") }}</span>{% endif %}</td>
+  {% for u in rows if not u.pending %}
+    <tr><td class="uname"><b>{{ u.username }}</b>{% if u.role == 'admin' %}<span class="badge b-warn b-plain">{{ _("Admin") }}</span>{% elif u.support %}<span class="badge b-on b-plain">{{ _("Soporte") }}</span>{% else %}<span class="badge b-off b-plain">{{ _("Solo lectura") }}</span>{% endif %}</td>
       <td>{% if u.role == 'admin' %}<span class="muted">{{ _("todos") }}</span>{% else %}
         <span title="{{ u.client or '' }}">{{ (u.client or '—')[:60] }}{{ '…' if u.client and u.client|length > 60 }}</span>
         {% if u.nclients > 1 %}<div class="sub">{{ u.nclients }} {{ _("clientes") }}</div>{% endif %}
         <div><a class="btn btn-ghost btn-sm" href="/users/{{ u.id }}/clients">{{ _("Editar clientes") }}</a></div>{% endif %}</td>
-      <td>{% if u.totp_enabled %}<span class="badge b-on">{{ _("Activo") }}</span>{% elif u.mfa_required or u.role == 'admin' %}<span class="badge b-warn">{{ _("Pendiente") }}</span>{% else %}<span class="badge b-off">{{ _("No") }}</span>{% endif %}</td>
-      <td>{% if u.disabled %}<span class="badge b-bad">{{ _("Deshabilitado") }}</span>{% else %}<span class="badge b-on">{{ _("Activo") }}</span>{% endif %}</td>
+      <td><form method="post" action="/users/{{ u.id }}/email" class="mailform"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+        <input type="email" name="email" value="{{ u.email or '' }}" placeholder="{{ _('sin mail') }}" maxlength="254" aria-label="{{ _('Mail') }}">
+        <label class="check" title="{{ _('Avisar si se cae un servidor VPN') }}"><input type="checkbox" name="alert" value="1" {{ 'checked' if u.alert_servers }}> {{ _("Avisos") }}</label>
+        <span class="btns"><button class="btn btn-ghost btn-sm">{{ _("Guardar") }}</button>
+        {% if u.email %}<button class="btn btn-ghost btn-sm" name="test" value="1" title="{{ _('Mandar un mail de prueba a esta dirección') }}">{{ _("Probar") }}</button>{% endif %}</span></form></td>
+      <td><div class="stack">{% if u.disabled %}<span class="badge b-bad">{{ _("Deshabilitado") }}</span>{% else %}<span class="badge b-on">{{ _("Activo") }}</span>{% endif %}<span class="sub">MFA: {% if u.totp_enabled %}<span class="badge b-on">{{ _("Activo") }}</span>{% else %}<span class="badge b-warn">{{ _("Pendiente") }}</span>{% endif %}</span></div></td>
       <td>{{ u.last_login | ago }}</td>
       <td class="right">{% if u.id != s.user_id %}
-        <form method="post" action="/users/{{ u.id }}/action" class="inline"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+        <form method="post" action="/users/{{ u.id }}/action" class="inline uacts"><input type="hidden" name="csrf" value="{{ s.csrf }}">
           <button name="action" value="reset_pw" class="btn btn-ghost btn-sm">{{ _("Nueva contraseña") }}</button>
           <button name="action" value="reset_mfa" class="btn btn-ghost btn-sm">{{ _("Resetear MFA") }}</button>
           {% if u.role == 'client' %}<button name="action" value="support" class="btn btn-ghost btn-sm">{{ _('Quitar Soporte') if u.support else _('Hacer Soporte') }}</button>{% endif %}
           <button name="action" value="toggle" class="btn btn-ghost btn-sm">{{ _('Habilitar') if u.disabled else _('Deshabilitar') }}</button>
-        </form>{% else %}<span class="muted">{{ _("vos") }}</span>{% endif %}</td></tr>
+        </form>
+        <form method="post" action="/users/{{ u.id }}/action" class="inline" data-confirm="{{ _('¿Borrar el usuario') }} {{ u.username }}? {{ _('Se cierran sus sesiones y no puede volver a entrar. No se puede deshacer.') }}">
+          <input type="hidden" name="csrf" value="{{ s.csrf }}"><button name="action" value="delete" class="btn btn-ghost btn-sm btn-del">{{ _("Borrar") }}</button></form>{% else %}<span class="muted">{{ _("vos") }}</span>{% endif %}</td></tr>
   {% endfor %}
   </tbody></table>
 </div>
@@ -33,7 +49,11 @@
     </div>
     <div class="mt"><label>{{ _("Clientes que puede ver (para revendedores, marcá todos los suyos). No aplica a administradores.") }}</label>
       {% set mine = [] %}{% include "_client_picker.html" %}</div>
-    <div class="row mt"><label class="check"><input type="checkbox" name="mfa_required" value="1" checked> {{ _("Exigir MFA (siempre para administradores)") }}</label>
+    <div class="row mt">
+      <div><label>{{ _("Mail (opcional)") }}</label><input type="email" name="email" maxlength="254" placeholder="nombre@empresa.com"></div>
+      <div><label class="check" style="margin-top:26px"><input type="checkbox" name="alert_servers" value="1" checked> {{ _("Avisar si se cae un servidor VPN") }}</label></div>
+    </div>
+    <div class="row mt"><span class="muted small">{{ _("El usuario configura el MFA en su primer ingreso (obligatorio para todos).") }}</span>
       <div class="right"><button class="btn">{{ _("Crear usuario") }}</button></div></div>
   </form>
 </div>

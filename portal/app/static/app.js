@@ -59,11 +59,12 @@
     if (bform) bform.querySelectorAll("[data-batch-confirm]").forEach(function (btn) {
       btn.addEventListener("click", function () { bform.dataset.confirm = btn.dataset.batchConfirm; });
     });
-    if (bform) { var orig = bform.dataset.confirm; bform.querySelector("button:not([formaction])").addEventListener("click", function () { bform.dataset.confirm = orig; }); }
+    if (bform) { var orig = bform.dataset.confirm; bform.querySelector("button.btn-run").addEventListener("click", function () { bform.dataset.confirm = orig; }); }
     if (bform) bform.addEventListener("submit", function (e) {
       var box = document.getElementById("batchtargets"); box.innerHTML = "";
       var scope = bform.querySelector("input[name=scope]:checked").value;
-      if (scope === "selected" && selected.size === 0) { e.preventDefault(); alert(T("Seleccioná al menos un equipo.")); return; }
+      var del = e.submitter && e.submitter.value === "delete";   // borrar: siempre solo los seleccionados
+      if ((scope === "selected" || del) && selected.size === 0) { e.preventDefault(); e.stopImmediatePropagation(); alert(T("Seleccioná al menos un equipo.")); return; }
       selected.forEach(function (v) { var i = document.createElement("input"); i.type = "hidden"; i.name = "t"; i.value = v; box.appendChild(i); });
     }, true);
 
@@ -81,7 +82,7 @@
         (d.srv ? ' <span class="pill srv-' + (d.srv.on ? "on" : "off") + '" title="' + esc(d.srv.on ? T("Servidor VPN activo") + " · " + d.srv.online + "/" + d.srv.total + " " + T("equipos conectados") : T("Servidor VPN caído")) + '">SERVER' + (d.srv.on && d.srv.total ? " " + d.srv.online + "/" + d.srv.total : "") + '</span>' : "") +
         '<div class="sub mono">' + esc(d.devid) + "</div></td>" +
         (showclient ? "<td>" + esc(d.client || T("— sin asignar —")) + "</td>" : "") +
-        "<td>" + esc(d.model ? d.model.toUpperCase() : "—") + "</td>" +
+        "<td>" + esc(d.kind === "opnsense" ? "OPNsense" : (d.model ? d.model.toUpperCase() : "—")) + "</td>" +
         '<td><span class="pill fw-' + esc(d.fw_status || "unknown") + '" title="' + esc(T(FWL[d.fw_status] || "Sin datos") + (d.fw_ref ? " · " + T("última") + " " + d.fw_ref : "")) + '">' + esc(d.fw || "—") + "</span></td>" +
         '<td class="mono">' + esc(d.mac || "—") + "</td>" +
         '<td class="mono">' + esc(d.public_ip || "—") + '<div class="sub">WAN ' + esc(d.wan_ip || "—") + "</div></td>" +
@@ -176,4 +177,73 @@
       setTimeout(function () { b.disabled = true; b.textContent = f.dataset.busy; }, 0);
     });
   });
+  // Topología: líneas del host a cada equipo, panel de detalle y recarga cada 2 minutos (si no hay un panel abierto)
+  var trees = document.querySelectorAll(".tp-tree");
+  if (trees.length) {
+    var drawer = document.getElementById("tpdrawer"), tbody = document.getElementById("tpbody");
+    var wires = function () {
+      trees.forEach(function (t) {
+        var svg = t.querySelector(".tp-wires"), root = t.querySelector(".tp-node.root");
+        if (!svg || !root) return;
+        var tb = t.getBoundingClientRect(), rb = root.getBoundingClientRect();
+        var x0 = rb.left + rb.width / 2 - tb.left, y0 = rb.bottom - tb.top, out = "";
+        var grp = t.querySelector(".tp-groups");
+        if (grp) {   // muchos equipos: una sola línea del host al bloque agrupado
+          svg.innerHTML = '<path class="w-on" d="M' + x0 + " " + y0 + " V" + (grp.getBoundingClientRect().top - tb.top) + '"/>';
+          return;
+        }
+        t.querySelectorAll(".tp-kids .tp-node").forEach(function (k) {
+          var r = k.getBoundingClientRect(), x1 = r.left + r.width / 2 - tb.left, y1 = r.top - tb.top;
+          out += '<path class="' + (k.dataset.on === "1" ? "w-on" : "w-off") + '" d="M' + x0 + " " + y0 + " V" + (y0 + 22) + " H" + x1 + " V" + y1 + '"/>';
+        });
+        svg.innerHTML = out;
+      });
+    };
+    var close = function () {
+      drawer.classList.remove("open");
+      document.querySelectorAll(".tp-node.sel").forEach(function (x) { x.classList.remove("sel"); });
+    };
+    document.addEventListener("click", function (e) {
+      var n = e.target.closest(".tp-node"); if (!n) return;
+      var det = document.getElementById(n.dataset.det); if (!det) return;
+      document.querySelectorAll(".tp-node.sel").forEach(function (x) { x.classList.remove("sel"); });
+      n.classList.add("sel");
+      tbody.innerHTML = det.innerHTML;
+      drawer.classList.add("open");
+    });
+    document.getElementById("tpclose").addEventListener("click", close);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    document.querySelectorAll(".tp-search").forEach(function (inp) {
+      var box = inp.closest(".tp-groups"), cnt = box.querySelector(".tp-count");
+      inp.addEventListener("input", function () {
+        var t = inp.value.trim().toLowerCase(), n = 0;
+        box.querySelectorAll(".tp-node").forEach(function (nd) {
+          var det = document.getElementById(nd.dataset.det);
+          var hit = !t || (nd.textContent + " " + (det ? det.textContent : "")).toLowerCase().indexOf(t) >= 0;
+          nd.hidden = !hit; if (hit) n++;
+        });
+        box.querySelectorAll(".tp-grp").forEach(function (g) {
+          var any = g.querySelector(".tp-node:not([hidden])");
+          g.hidden = !any; if (t && any) g.open = true;
+        });
+        cnt.hidden = !t; cnt.querySelector("b").textContent = n;
+      });
+    });
+    window.addEventListener("resize", wires);
+    wires();
+    var cs = document.getElementById("clientsel");
+    if (cs && !document.getElementById("devtable")) cs.addEventListener("change", function () { location.search = cs.value ? "?client=" + cs.value : ""; });
+    setInterval(function () { if (!drawer.classList.contains("open")) location.reload(); }, 120000);
+  }
+  // Clientes: buscador en la tabla
+  var cf = document.getElementById("clientfilter"), ct = document.getElementById("clienttable");
+  if (cf && ct) cf.addEventListener("input", function () {
+    var t = cf.value.trim().toLowerCase(), n = 0;
+    ct.querySelectorAll("tbody tr[data-client]").forEach(function (tr) {
+      var hit = !t || tr.dataset.client.indexOf(t) >= 0; tr.hidden = !hit; if (hit) n++;
+    });
+    var none = document.getElementById("clientnone"); if (none) none.hidden = n > 0;
+  });
+  var rl = document.querySelector("[data-reload]");
+  if (rl) setTimeout(function () { location.reload(); }, (parseInt(rl.dataset.reload, 10) || 10) * 1000);
 })();

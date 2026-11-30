@@ -11,9 +11,14 @@ Cada router mantiene una conexión saliente y cifrada con tu servidor. Por eso f
 - **Acceso remoto:** consola web (shell) y la **GUI web** del router a través del portal.
 - **Comandos en lote:** a equipos seleccionados, a todo un cliente o a toda la flota, con la salida de cada equipo.
 - **Test de velocidad:** lo corre el propio router, para separar "el router anda mal" de "el internet del lugar es lento".
-- **Clientes y usuarios:** cada cliente ve solo sus equipos. Hay tres roles: **admin**, **cliente** (lectura, más renombrar equipos y medir velocidad) y **soporte** (cliente, más la GUI web y copiar la contraseña).
+- **Topología:** qué routers se conectan a cada servidor VPN (travel router u OPNsense), con la cantidad de equipos por WiFi y por cable de cada uno. Los servidores grandes se agrupan por estado y tienen buscador.
+- **WiFi y reinicio:** ver o copiar la clave de cada red (se lee del router en el momento, no se guarda), cambiar nombre y clave, y reiniciar el router.
+- **Cambiar un router de cliente:** el portal cambia el group del agente en el router y lo ata a un token propio; si no logra reconectarse en 2 minutos, vuelve solo al anterior.
+- **Avisos y monitoreo:** mail cuando un servidor VPN se cae y cuando vuelve; un agente opcional, de solo lectura, informa el estado de un OPNsense (WAN, gateways, peers de WireGuard).
+- **Exportar a CSV** la lista de equipos (admins y soporte).
+- **Clientes y usuarios:** cada cliente ve solo sus equipos. Hay tres roles: **admin**, **solo lectura** y **soporte** (ver más abajo). Registro opcional desde el login, con aprobación de un admin.
 - **Contraseña de cada router:** guardada cifrada (AES-256-GCM), tapada en pantalla, y cada vez que alguien la ve o la copia queda auditado.
-- **Seguridad:** MFA TOTP (semillas cifradas en la base), auditoría completa, token de alta por cliente y cada equipo atado a su token.
+- **Seguridad:** MFA TOTP obligatorio para todos (semillas cifradas en la base), una sola sesión por usuario, auditoría completa, token de alta por cliente y cada equipo atado a su token.
 - **Idiomas:** inglés y español.
 
 ---
@@ -139,9 +144,11 @@ En **Usuarios → Nuevo usuario**:
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Admin** | Todo, en todos los clientes. MFA obligatorio. |
-| **Cliente** | Ver los equipos de sus clientes (uno o varios, por ejemplo un revendedor). Renombrar equipos y medir la velocidad. |
-| **Soporte** | Lo mismo que un cliente, más abrir la **GUI web** del router y **copiar** su contraseña (no verla ni cambiarla). MFA obligatorio. |
+| **Admin** | Todo, en todos los clientes: comandos, consola, acciones en lote, clientes, usuarios, borrar y cambiar equipos de cliente, aprobar registros. |
+| **Solo lectura** | Ver los equipos de sus clientes (uno o varios, por ejemplo un revendedor), la topología y los avisos. Renombrar equipos y moverlos entre sus propios clientes. |
+| **Soporte** | Solo lectura, más la **GUI web** del router, **copiar** su contraseña, test de velocidad, **WiFi** (ver o copiar la clave, cambiar nombre y clave), **reiniciar**, **actualizar firmware en lote**, exportar a CSV y alias propios para sus clientes. |
+
+El MFA es obligatorio para todos. Quien se registra desde el login empieza como solo lectura y sin clientes, hasta que un admin lo aprueba y le asigna sus equipos.
 
 ## Mantenimiento
 
@@ -194,6 +201,10 @@ Tu proxy tiene que hacer esto:
 | `TRC_ADMIN_USER` | Usuario del primer admin (por defecto `admin`). |
 | `TRC_DEVICE_PORT` | Puerto al que se conectan los routers (443 en producción). |
 | `TRC_POLL_SECONDS`, `TRC_INVENTORY_EVERY` | Opcionales. Frecuencia del chequeo de estado (20 s) y del inventario completo (900 s). |
+| `TRC_PUBLIC_URL` | URL pública del portal (se usa en los mails y en los comandos del agente). La pone el compose de producción. |
+| `TRC_SMTP_HOST`, `TRC_SMTP_PORT`, `TRC_SMTP_USER`, `TRC_SMTP_PASS`, `TRC_SMTP_FROM`, `TRC_SMTP_REPLY_TO` | Opcional. SMTP para los avisos de servidores VPN, el aviso de registros a los admins y el mail de aprobación (465 = SSL; si no, STARTTLS). Sin esto no se manda ningún mail. |
+| `TRC_ALERT_GRACE` | Opcional. Segundos que un servidor VPN tiene que estar caído antes de avisar (300 por defecto). |
+| `TRC_SUPPORT_WHATSAPP` | Opcional. Número de WhatsApp (solo dígitos, con código de país) para el botón "Pedir asistencia" y las tarjetas de planes. Vacío los oculta. |
 | `TRC_TRUSTED_PROXIES` | Opcional. Redes de proxies de confianza, que se saltean al leer `X-Forwarded-For` de derecha a izquierda (por defecto, las redes de Docker). Detrás de una CDN como Cloudflare, sumá sus rangos. |
 
 ## Seguridad
@@ -213,6 +224,10 @@ Tu proxy tiene que hacer esto:
   - Se revalida en cada pedido y en cada WebSocket.
 - **Contraseñas de routers** cifradas (AES-256-GCM, atadas a cada equipo). Nunca van en el HTML, y cada vez que alguien las ve o las copia queda auditado.
 - **Aislamiento por cliente:** se aplica en el servidor, en cada página y llamada a la API.
+- **Una sola sesión por usuario.** Entrar desde otro equipo cierra la sesión anterior (recién después del MFA, así una contraseña robada sola no puede echar al usuario real).
+- **Registro:** crea un usuario pendiente, de solo lectura y sin clientes, que no puede entrar hasta que un admin lo aprueba. Un campo trampa y un límite por IP frenan a los bots.
+- **Claves de WiFi:** se leen del router en el momento y no se guardan; al editar el WiFi solo se aceptan redes que el inventario vio en ese router, y todo va escapado.
+- **Cambiar un router de cliente** lo ata a un token nuevo y propio; el registro viejo se borra recién cuando el router se reconecta con el group nuevo.
 - **Auditoría:** ingresos, MFA, consolas, GUIs, comandos, contraseñas vistas o copiadas, cambios de usuarios, clientes y equipos, y equipos rechazados.
 
 Para reportar vulnerabilidades: [SECURITY.md](SECURITY.md).

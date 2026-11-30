@@ -22,7 +22,8 @@ command -v curl >/dev/null 2>&1 || { echo "err=sin_curl"; exit 0; }
 U=https://speed.cloudflare.com; T=%(dur)d; D=/tmp/trc-st.$$; mkdir -p $D; R="Referer: $U/"
 M=$(curl -s -m 4 -H "$R" $U/meta 2>/dev/null)
 echo "meta=$(echo "$M" | tr -d '\n')"
-P=$(ping -c 5 -W 2 1.1.1.1 2>/dev/null)
+PW="-W 2"; [ "$(uname -s)" = FreeBSD ] && PW="-W 2000"     # en FreeBSD (OPNsense) -W va en milisegundos
+P=$(ping -c 5 $PW 1.1.1.1 2>/dev/null)
 echo "loss=$(echo "$P" | sed -n 's/.* \([0-9.]*\)%% packet loss.*/\1/p')"
 echo "rtt=$(echo "$P" | sed -n 's/.*= \([0-9.]*\)\/\([0-9.]*\)\/\([0-9.]*\).*/\1 \2 \3/p')"
 i=0; while [ $i -lt %(streams)d ]; do i=$((i+1))
@@ -88,9 +89,36 @@ def last_for(grp, devid, n=5):
     return out
 
 
+def store(grp, devid, username, res):
+    x("INSERT INTO speedtests (grp, devid, ts, username, ok, data) VALUES (?,?,?,?,?,?)",
+      (grp, devid, int(time.time()), username, 0 if res.get("error") else 1, json.dumps(res)))
+
+
+# ---- OPNsense: el portal no puede entrar; deja el pedido en una cola y el agente lo toma al consultar ----
+TASK_PICKUP = 300     # pedido sin tomar en 5 min (agente caído): vence
+TASK_RUN = 180        # tomado y sin resultado en 3 min: falla
+
+
+def pending(grp, devid):
+    """Pedido de speedtest en curso para un OPNsense (o None). Vence los pedidos viejos."""
+    now = int(time.time())
+    for t in q("SELECT * FROM opn_tasks WHERE grp=? AND devid=? AND done_at IS NULL", (grp, devid)):
+        if (t["taken_at"] and now - t["taken_at"] > TASK_RUN) or (not t["taken_at"] and now - t["created"] > TASK_PICKUP):
+            x("UPDATE opn_tasks SET done_at=? WHERE id=?", (now, t["id"]))
+            store(grp, devid, t["username"], {"error": "sin_respuesta" if t["taken_at"] else "no_tomado"})
+        else:
+            return dict(t)
+    return None
+
+
+def enqueue(grp, devid, username):
+    return x("INSERT INTO opn_tasks (grp, devid, type, username, created) VALUES (?,?,'speedtest',?,?)",
+             (grp, devid, username, int(time.time())))
+
+
 def too_soon(grp, devid):
     """Segundos que faltan para poder repetir el test (0 si se puede)."""
-    if (grp, devid) in _running:
+    if (grp, devid) in _running or pending(grp, devid):
         return COOLDOWN
     r = q1("SELECT ts FROM speedtests WHERE grp=? AND devid=? ORDER BY id DESC LIMIT 1", (grp, devid))
     return max(0, COOLDOWN - (int(time.time()) - r["ts"])) if r else 0
@@ -105,8 +133,7 @@ async def run(api, grp, devid, username, uplink):
         except Exception as e:      # timeout de rttys, equipo que se cayó, etc.
             res = {"error": "sin_respuesta", "detail": str(e)[:200]}
         res["uplink"] = uplink
-        x("INSERT INTO speedtests (grp, devid, ts, username, ok, data) VALUES (?,?,?,?,?,?)",
-          (grp, devid, int(time.time()), username, 0 if res.get("error") else 1, json.dumps(res)))
+        store(grp, devid, username, res)
         return res
     finally:
         _running.discard((grp, devid))

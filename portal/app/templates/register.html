@@ -1,0 +1,22 @@
+{% extends "auth_base.html" %}{% block title %}{{ _("Crear cuenta") }}{% endblock %}
+{% block auth %}
+<div class="auth"><div class="card">
+  <div class="brand"><img class="icon" src="/static/icon.png" alt=""><img class="wm wm-dark" src="/static/wordmark-dark.png" alt="TravelRouter"><img class="wm wm-light" src="/static/wordmark-light.png" alt="TravelRouter"></div>
+  <h1>{{ _("Crear cuenta") }}</h1><p class="lead">{{ _("Un administrador aprueba la cuenta y te asigna tus equipos.") }}</p>
+  {% if done %}
+  <div class="alert alert-ok">{{ _("¡Listo! Tu solicitud quedó registrada. Un administrador la tiene que aprobar; te avisamos por mail cuando puedas entrar.") }}</div>
+  <p class="auth-alt"><a href="/login">{{ _("Volver a Ingresar") }}</a></p>
+  {% else %}
+  {% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
+  <form method="post" action="/register" autocomplete="on">
+    <div class="field"><label for="u">{{ _("Usuario") }}</label><input id="u" name="username" value="{{ f.username or '' }}" autocomplete="username" maxlength="32" required autofocus></div>
+    <div class="field"><label for="e">{{ _("Mail") }}</label><input id="e" name="email" type="email" value="{{ f.email or '' }}" autocomplete="email" maxlength="254" required></div>
+    <div class="field"><label for="p">{{ _("Contraseña (mín. 12, mayúsculas, minúsculas y números)") }}</label><input id="p" name="password" type="password" autocomplete="new-password" required></div>
+    <div class="field"><label for="p2">{{ _("Repetir contraseña") }}</label><input id="p2" name="password2" type="password" autocomplete="new-password" required></div>
+    <div class="hp" aria-hidden="true"><label for="w">Website</label><input id="w" name="website" tabindex="-1" autocomplete="off"></div>
+    <button class="btn" type="submit">{{ _("Crear cuenta") }}</button>
+  </form>
+  <p class="auth-alt">{{ _("¿Ya tenés cuenta?") }} <a href="/login">{{ _("Ingresar") }}</a></p>
+  {% endif %}
+</div></div>
+{% endblock %}

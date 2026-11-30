@@ -42,6 +42,16 @@ echo "wan_proto=$(ubus call network.interface.$ifc status 2>/dev/null | jsonfilt
 echo "wan_gw=$(ip route show default 2>/dev/null | head -n1 | sed -n 's/.*via \([0-9.]*\).*/\1/p')"
 echo "wan_dns=$(ubus call network.interface.$ifc status 2>/dev/null | jsonfilter -e '@["dns-server"][*]' 2>/dev/null | tr '\n' ' ')"
 echo "clients=$(grep -c . /tmp/dhcp.leases 2>/dev/null)"
+# equipos conectados ahora: WiFi = estaciones asociadas a las redes que emite el router (no la del hotel en modo repetidor);
+# cable = MACs aprendidas en los bridges locales que no están en el WiFi (tabla del bridge; si no hay "bridge", vecinos ARP).
+W=$(for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{n=$2} $1=="type"&&$2=="AP"{print n}'); do
+  iw dev $i station dump 2>/dev/null | awk '$1=="Station"{print tolower($2)}'; done | sort -u)
+if command -v bridge >/dev/null 2>&1; then src=fdb
+  L=$(bridge fdb show 2>/dev/null | awk '/ master br-/ && !/permanent/ {print tolower($1)}' | sort -u)
+else src=neigh
+  L=$(ip neigh show 2>/dev/null | awk '$3 ~ /^br-/ && $5 ~ /:/ && $NF !~ /FAILED|INCOMPLETE/ {print tolower($5)}' | sort -u)
+fi
+echo "lan=$(printf '%s\n' "$W" | grep -c :)|$(printf '%s\n' "$L" | grep -vxF "$W" | grep -c :)|$src"
 for i in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do
   rd=$(uci -q get wireless.$i.device); echo "wifi=$i|$rd|$(uci -q get wireless.$i.disabled)|$(uci -q get wireless.$rd.disabled)|$(uci -q get wireless.$i.ssid)"
 done
@@ -154,6 +164,10 @@ def parse_extra(out):
             p = (v.split("|") + [""] * 5)[:5]
             servers.append({"type": "WireGuard" if p[0] == "wg" else "OpenVPN", "enabled": p[1] != "1", "up": p[2] == "true",
                             "port": p[3][:8], "subnet": p[4][:45], "peers": []})
+        elif k == "lan":
+            p = (v.split("|") + [""] * 3)[:3]
+            if p[0].isdigit() and p[1].isdigit():
+                kv["_lan"] = {"wifi": int(p[0]), "wired": int(p[1]), "src": p[2][:8]}
         elif k == "vpeer":
             p = (v.split("|") + [""] * 6)[:6]
             peers.append({"kind": p[0], "name": p[1][:80], "ip": p[2][:45],
@@ -180,7 +194,7 @@ def parse_extra(out):
     return {"uplink": kv.get("uplink") or None, "uplink_dev": kv.get("uplink_dev") or None,
             "wan_proto": kv.get("wan_proto") or None, "wan_gw": kv.get("wan_gw") or None,
             "wan_dns": [x for x in (kv.get("wan_dns") or "").split() if x][:4],
-            "clients": int(c) if c.isdigit() else None, "wifi": wifi, "vpn": vpn, "servers": servers,
+            "clients": int(c) if c.isdigit() else None, "lan": kv.get("_lan"), "wifi": wifi, "vpn": vpn, "servers": servers,
             "persist": kv.get("persist") == "1" if "persist" in kv else None, "upg": kv.get("upg") or None,
             "at": int(time.time())}
 
@@ -234,11 +248,13 @@ async def poll_once(api: Rttys):
                      inv_at=CASE WHEN ? THEN NULL ELSE inv_at END WHERE grp=? AND devid=?""",
                   (None if IP_FROM_INVENTORY else d.get("ipaddr"), since, now, d.get("description") or d.get("desc"), 1 if reconnected else 0,
                    key[0], key[1]))
-    for row in q("SELECT grp, devid FROM devices WHERE online=1"):
+    # OPNsense: no pasan por rttys; offline si dejan de reportar
+    x("UPDATE devices SET online=0 WHERE kind='opnsense' AND online=1 AND last_seen < ?", (now - 180,))
+    for row in q("SELECT grp, devid FROM devices WHERE online=1 AND kind<>'opnsense'"):
         if (row["grp"], row["devid"]) not in seen:
             x("UPDATE devices SET online=0 WHERE grp=? AND devid=?", (row["grp"], row["devid"]))
     # inventario: equipos nuevos o con datos viejos
-    stale = [r for r in q("SELECT grp, devid FROM devices WHERE online=1 AND revoked=0 AND (inv_at IS NULL OR inv_at < ?)",
+    stale = [r for r in q("SELECT grp, devid FROM devices WHERE online=1 AND revoked=0 AND kind<>'opnsense' AND (inv_at IS NULL OR inv_at < ?)",
                           (now - INVENTORY_EVERY,))]
     for r in stale[:20]:
         try:

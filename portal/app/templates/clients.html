@@ -1,18 +1,31 @@
 {% extends "base.html" %}{% block title %}{{ _("Clientes") }}{% endblock %}
 {% block content %}
-<div class="head"><div><h1>{{ _("Clientes") }}</h1><p>{{ _("Cada cliente es un grupo: sus equipos se conectan con su token de alta.") }}</p></div></div>
+<div class="head"><div><h1>{{ _("Clientes") }}</h1><p>{{ _("Cada cliente es un grupo: sus equipos se conectan con su token de alta.") }}</p></div>
+  <div class="toolbar"><input id="clientfilter" type="search" placeholder="{{ _('Buscar cliente…') }}" aria-label="{{ _('Buscar cliente…') }}" autofocus></div></div>
 {% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
 <div class="card table-wrap">
-  <table><thead><tr><th>{{ _("Cliente") }}</th><th>{{ _("Identificador") }}</th><th>{{ _("Equipos") }}</th><th>{{ _("Online") }}</th><th>{{ _("Creado") }}</th><th></th></tr></thead>
+  <table id="clienttable"><thead><tr><th>{{ _("Cliente") }}</th><th>{{ _("Identificador") }}</th><th>{{ _("Equipos") }}</th><th>{{ _("Online") }}</th><th>{{ _("Creado") }}</th><th></th></tr></thead>
   <tbody>
   {% for c in rows %}
-    <tr><td><a href="/?client={{ c.id }}"><b>{{ c.name }}</b></a></td><td class="mono">{{ c.slug }}</td>
+    <tr data-client="{{ (c.name ~ ' ' ~ c.slug) | lower }}"><td><a href="/?client={{ c.id }}"><b>{{ c.name }}</b></a>
+        <button type="button" class="linkbtn" data-toggle="ren-{{ c.id }}" title="{{ _('Cambiar nombre') }}">{{ _("Editar") }}</button>
+        <form method="post" action="/clients/{{ c.id }}/name" class="row-form mt" id="ren-{{ c.id }}" hidden>
+          <input type="hidden" name="csrf" value="{{ s.csrf }}"><input name="name" maxlength="80" required value="{{ c.name }}">
+          <button class="btn btn-sm">{{ _("Guardar") }}</button></form></td><td class="mono">{{ c.slug }}</td>
       <td>{{ c.n }}</td><td>{% if c.on_ %}<span class="badge b-on">{{ c.on_ }}</span>{% else %}<span class="badge b-off">0</span>{% endif %}</td>
       <td>{{ c.created_at | ts }}</td>
       <td class="right"><form method="post" action="/clients/{{ c.id }}/rotate" class="inline"
           data-confirm="{{ _("¿Generar un comando de alta nuevo? Los equipos ya instalados de este cliente siguen funcionando; el comando anterior deja de servir para equipos nuevos.") }}">
-        <input type="hidden" name="csrf" value="{{ s.csrf }}"><button class="btn btn-ghost btn-sm">{{ _("Generar comando de alta") }}</button></form></td></tr>
+        <input type="hidden" name="csrf" value="{{ s.csrf }}"><button class="btn btn-ghost btn-sm">{{ _("Generar comando de alta") }}</button></form>
+        <button type="button" class="btn btn-ghost btn-sm" data-toggle="opn-{{ c.id }}">{{ _("Agregar OPNsense") }}</button>
+        <form method="post" action="/clients/{{ c.id }}/opnsense" class="opnadd" id="opn-{{ c.id }}" hidden>
+          <input type="hidden" name="csrf" value="{{ s.csrf }}">
+          <input name="name" maxlength="80" required placeholder="{{ _('Nombre, ej.: OPNsense Oficina central') }}">
+          <button class="btn btn-sm">{{ _("Crear y ver comando") }}</button></form>
+        <form method="post" action="/clients/{{ c.id }}/delete" class="inline" data-confirm="{{ _('¿Borrar el cliente') }} «{{ c.name }}»? {{ _('Sus usuarios dejan de tenerlo asignado. No se puede deshacer.') }}">
+          <input type="hidden" name="csrf" value="{{ s.csrf }}"><button class="btn btn-ghost btn-sm btn-del" {{ 'disabled' if c.n }} title="{{ _('Primero mové o borrá sus equipos') if c.n else _('Borrar cliente') }}">{{ _("Borrar") }}</button></form></td></tr>
   {% else %}<tr><td colspan="6" class="muted">{{ _("Todavía no hay clientes.") }}</td></tr>{% endfor %}
+  <tr id="clientnone" hidden><td colspan="6" class="muted">{{ _("Ningún cliente coincide con la búsqueda.") }}</td></tr>
   </tbody></table>
 </div>
 <div class="card card-pad mt"><h2>{{ _("Nuevo cliente") }}</h2>

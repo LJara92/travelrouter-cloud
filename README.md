@@ -11,9 +11,14 @@ Routers keep an outbound, encrypted connection to your server, so they stay reac
 - **Remote access**: a web console (shell) and the router's own **web GUI**, proxied through the portal.
 - **Batch commands**: run a command on selected routers, a whole customer, or the entire fleet, with per-device output.
 - **Speed test**: run from the router itself, to tell "the router is slow" apart from "the local internet is slow".
-- **Customers and users**: each customer only sees its own routers. Roles: **admin**, **customer** (read-only, plus renaming devices and running speed tests) and **support** (customer plus the web GUI and copying the router password).
+- **Topology**: which routers connect to each VPN server (travel router or OPNsense), with WiFi and wired client counts per router. Large servers are grouped by state and searchable.
+- **WiFi and reboot**: view or copy a network's password (read live from the router, never stored), change its name and password, and reboot the router.
+- **Move a router to another customer**: the portal rewrites the agent's group on the router and binds it to a per-device token; if it can't reconnect within 2 minutes, it rolls back on its own.
+- **Alerts and monitoring**: email when a VPN server goes down and comes back; an optional read-only agent reports OPNsense status (WAN, gateways, WireGuard peers).
+- **CSV export** of the device list, for admins and support.
+- **Customers and users**: each customer only sees its own routers. Roles: **admin**, **read-only** and **support** (see below). Optional self sign-up from the login page, approved by an admin.
 - **Router passwords**: stored encrypted (AES-256-GCM), masked in the UI, and every view or copy is audited.
-- **Security**: TOTP MFA (seeds encrypted at rest), a full audit log, per-customer enrollment tokens, and a device-to-token binding.
+- **Security**: mandatory TOTP MFA for every user (seeds encrypted at rest), one session per user, a full audit log, per-customer enrollment tokens, and a device-to-token binding.
 - **Languages**: English and Spanish.
 
 > Spanish guide: **[README.es.md](README.es.md)**
@@ -109,9 +114,11 @@ The enrollment token belongs to the customer. Each router is **bound** to the to
 
 | Role | Can do |
 |---|---|
-| **Admin** | Everything (all customers). MFA is mandatory. |
-| **Customer** | See their customers' routers (one or several customers, e.g. a reseller). Rename devices and run speed tests. |
-| **Support** | Same as customer, plus open the router **web GUI** and **copy** the router password (not view it, not change it). MFA is mandatory. |
+| **Admin** | Everything (all customers): commands, console, batch actions, customers, users, deleting and moving devices, approving sign-ups. |
+| **Read-only** | See their customers' routers (one or several customers, e.g. a reseller), topology and alerts. Rename devices and move them between their own customers. |
+| **Support** | Read-only, plus the router **web GUI**, **copying** the router password, speed tests, **WiFi** (view/copy password, change name and password), **reboot**, **bulk firmware upgrades**, CSV export and private customer aliases. |
+
+MFA is mandatory for everyone. Users who sign up from the login page start as read-only with no customers until an admin approves them and assigns their routers.
 
 ## Operating it
 
@@ -150,6 +157,10 @@ docker compose -f docker-compose.prod.yml cp portal:/data/backup.db ./backup-$(d
 | `TRC_ADMIN_USER` | Username of the first admin (default `admin`). |
 | `TRC_DEVICE_PORT` | Port the routers connect to (443 in production). |
 | `TRC_POLL_SECONDS`, `TRC_INVENTORY_EVERY` | Optional: online-status polling (default 20 s) and full inventory refresh (default 900 s). |
+| `TRC_PUBLIC_URL` | Public URL of the portal (used in emails and agent commands). Set by the production compose file. |
+| `TRC_SMTP_HOST`, `TRC_SMTP_PORT`, `TRC_SMTP_USER`, `TRC_SMTP_PASS`, `TRC_SMTP_FROM`, `TRC_SMTP_REPLY_TO` | Optional: SMTP for VPN-server alerts, sign-up notifications to admins and approval emails (465 = SSL, otherwise STARTTLS). Without them, no emails are sent. |
+| `TRC_ALERT_GRACE` | Optional: seconds a VPN server must stay down before alerting (default 300). |
+| `TRC_SUPPORT_WHATSAPP` | Optional: WhatsApp number (digits, with country code) for the "Get support" button and the plan cards. Empty hides them. |
 | `TRC_TRUSTED_PROXIES` | Optional: CIDRs of trusted proxies, skipped when reading `X-Forwarded-For` from right to left (default: Docker networks). Behind a CDN such as Cloudflare, add its ranges. |
 
 ## Security model
@@ -163,6 +174,10 @@ docker compose -f docker-compose.prod.yml cp portal:/data/backup.db ./backup-$(d
   - Access is rechecked on every request and WebSocket.
 - **Router passwords** are encrypted (AES-256-GCM, bound to the device). They're never put in the HTML, and every view or copy is audited.
 - **Customer isolation** is enforced server-side on every page and API call. Customer and support users only ever see their customers' routers.
+- **One session per user.** A new sign-in closes the previous session (only after MFA, so a stolen password alone can't kick the real user out).
+- **Sign-up** creates a pending, read-only user with no customers; it can't sign in until an admin approves it. A honeypot field and a per-IP limit slow down bots.
+- **WiFi passwords** are read from the router on demand and never stored; WiFi edits only accept networks seen in that router's inventory and are shell-escaped.
+- **Moving a router** to another customer binds it to a fresh per-device token; the old record is removed only after the router reconnects with the new group.
 - **Audit log.** Sign-ins, MFA, consoles, GUIs, commands, password views and copies, user, customer and device changes, and rejected devices.
 
 Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).

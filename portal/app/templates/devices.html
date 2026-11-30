@@ -8,8 +8,15 @@
       {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if sel == c.id }}>{{ c.name }}</option>{% endfor %}
     </select>{% endif %}
     <input id="devfilter" placeholder="{{ _("Buscar por nombre, MAC, IP, modelo…") }}">
+    {% if s.role == 'admin' or s.support %}<a class="btn btn-ghost" href="/devices.csv{{ ('?client=' ~ sel) if sel else '' }}" title="{{ _('Descargar la lista de equipos (con el filtro de cliente) para Excel o Sheets') }}">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>{{ _("Exportar CSV") }}</a>{% endif %}
   </div>
 </div>
+{% if s.role != 'admin' and not clients %}
+<div class="card card-pad mt welcome"><h2>{{ _("Tu cuenta ya está creada") }}</h2>
+  <p class="muted">{{ _("Todavía no tenés equipos asignados. Escribinos y los agregamos a tu cuenta.") }}</p>
+  {% if support_wa %}<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/{{ support_wa }}?text={{ (_('Hola, soy') ~ ' ' ~ s.username ~ ' ' ~ _('(TravelRouter Cloud). Acabo de crear mi cuenta y quiero que me asignen mis equipos.')) | urlencode }}">{{ _("Pedir que me asignen mis equipos") }}</a>{% endif %}</div>
+{% endif %}
 <div class="grid grid-4">
   <div class="card stat"><div class="k">{{ _("Equipos") }}</div><div class="v" id="st-total">{{ stats.total }}</div></div>
   <div class="card stat"><div class="k">{{ _("Online") }}</div><div class="v" id="st-online">{{ stats.online }}</div></div>
@@ -39,28 +46,56 @@
         <label class="check"><input type="checkbox" name="bg" value="1"> {{ _("En segundo plano (más de 30 s)") }}</label>
       </div>
       <div class="right">
+        <span class="regroup-pick"><select name="to_client" aria-label="{{ _('Cliente de destino') }}"><option value="">{{ _("Cambiar a cliente…") }}</option>
+          {% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+        <button class="btn btn-ghost" formaction="/batch/action" formnovalidate name="action" value="regroup" data-batch-confirm="{{ _('¿Cambiar los equipos seleccionados al cliente elegido? Cada router cambia su configuración y se reconecta en menos de un minuto; si algo falla, vuelve solo al cliente anterior.') }}">{{ _("Cambiar") }}</button></span>
+        <button class="btn btn-ghost btn-del" formaction="/batch/action" formnovalidate name="action" value="delete" data-del-only="selected" data-batch-confirm="{{ _('¿Borrar del portal los equipos seleccionados? Solo se borran los que están offline y no revocados; se pierde su historial de velocidad. No se puede deshacer.') }}">{{ _("Borrar equipos") }}</button>
         <button class="btn btn-ghost" formaction="/batch/action" formnovalidate name="action" value="repair" data-batch-confirm="{{ _('¿Reparar el agente en los equipos elegidos? Los deja protegidos para que sobrevivan a las actualizaciones de firmware.') }}">{{ _("Reparar agente") }}</button>
         <button class="btn btn-ghost" formaction="/batch/action" formnovalidate name="action" value="upgrade" data-batch-confirm="{{ _('¿Actualizar el firmware de los equipos elegidos a la última versión oficial? Se reinician (3 a 5 minutos sin internet). Los que no tengan el agente protegido o ya estén al día se saltean.') }}">{{ _("Actualizar firmware") }}</button>
-        <button class="btn">{{ _("Ejecutar en lote") }}</button></div>
+        {% if sel %}<button type="submit" form="enrollform" class="btn btn-ghost btn-enroll">{{ _("Generar comando de alta") }}</button>{% endif %}
+        <button class="btn btn-run">{{ _("Ejecutar en lote") }}</button></div>
     </div>
   </form>
 </details>
+{% elif s.support %}
+<div class="card card-pad mt fwbatch" id="batch">
+  <form method="post" action="/batch/action" id="batchform" data-confirm="{{ _('¿Actualizar el firmware de los equipos elegidos a la última versión oficial? Se reinician (3 a 5 minutos sin internet). Los que no tengan el agente protegido o ya estén al día se saltean.') }}">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <div id="batchtargets"></div>
+    <div class="fwbatch-row">
+      <div>
+        <h2>{{ _("Actualizar firmware en lote") }}</h2>
+        <p class="muted small">{{ _("Marcá los equipos en la tabla de abajo. Se actualizan a la última versión oficial de GL.iNet y se reinician (3 a 5 minutos sin internet). Los que ya están al día se saltean.") }}</p>
+        <div class="toolbar">
+          <label class="check"><input type="radio" name="scope" value="selected" checked> {{ _("Seleccionados (") }}<b id="selcount">0</b>)</label>
+          {% if sel %}<label class="check"><input type="radio" name="scope" value="client"> {{ _("Todos los de este cliente") }}</label>
+          <input type="hidden" name="client_id" value="{{ sel }}">{% endif %}
+        </div>
+      </div>
+      <button class="btn btn-run" name="action" value="upgrade">{{ _("Actualizar firmware") }}</button>
+    </div>
+  </form>
+</div>
 {% endif %}
+{% if s.role == 'admin' and sel %}{# fuera del formulario de lote: no se pueden anidar formularios #}
+<form method="post" action="/clients/{{ sel }}/rotate" id="enrollform" hidden
+  data-confirm="{{ _("¿Generar un comando de alta nuevo? Los equipos ya instalados de este cliente siguen funcionando; el comando anterior deja de servir para equipos nuevos.") }}">
+  <input type="hidden" name="csrf" value="{{ s.csrf }}"></form>{% endif %}
 {% if fwsel %}<div class="alert alert-warn mt">{{ _("Filtrando por firmware:") }} <b>{{ fwsel }}</b> · <a href="?{{ q }}">{{ _("Quitar filtro") }}</a></div>{% endif %}
 <div class="card mt table-wrap">
   {% set showclient = s.role == 'admin' or clients|length > 1 %}
-  <table id="devtable" data-admin="{{ 1 if s.role == 'admin' else 0 }}" data-showclient="{{ 1 if showclient else 0 }}">
-    <thead><tr>{% if s.role == 'admin' %}<th><input type="checkbox" id="selall" title="{{ _("Seleccionar todos los visibles") }}"></th>{% endif %}<th>{{ _("Estado") }}</th><th>{{ _("Equipo") }}</th>{% if showclient %}<th>{{ _("Cliente") }}</th>{% endif %}
+  <table id="devtable" data-admin="{{ 1 if (s.role == 'admin' or s.support) else 0 }}" data-showclient="{{ 1 if showclient else 0 }}">
+    <thead><tr>{% if s.role == 'admin' or s.support %}<th><input type="checkbox" id="selall" title="{{ _("Seleccionar todos los visibles") }}"></th>{% endif %}<th>{{ _("Estado") }}</th><th>{{ _("Equipo") }}</th>{% if showclient %}<th>{{ _("Cliente") }}</th>{% endif %}
       <th>{{ _("Modelo") }}</th><th>{{ _("Firmware") }}</th><th>{{ _("MAC") }}</th><th>{{ _("IP pública") }}</th><th>{{ _("Uptime") }}</th></tr></thead>
     <tbody>
     {% for d in devs %}
       <tr>
-        {% if s.role == 'admin' %}<td><input type="checkbox" class="sel" value="{{ d.grp }}/{{ d.devid }}"></td>{% endif %}
+        {% if s.role == 'admin' or s.support %}<td><input type="checkbox" class="sel" value="{{ d.grp }}/{{ d.devid }}"></td>{% endif %}
         <td>{% if d.online %}<span class="badge b-on">{{ _("Online") }}</span>{% else %}<span class="badge b-off">{{ _("Offline") }}</span>{% endif %}
           <div class="sub">{{ d.last_seen | ago }}</div></td>
         <td><a href="/d/{{ d.grp }}/{{ d.devid }}"><b>{{ d.label or d.hostname or d.devid }}</b></a><div class="sub mono">{{ d.devid }}</div></td>
         {% if showclient %}<td>{{ d.client or _('— sin asignar —') }}</td>{% endif %}
-        <td>{{ (d.model or '—') | upper }}</td>{% set fwl = {"current": _("Al día"), "outdated": _("Para actualizar"), "vulnerable": _("Vulnerable"), "unofficial": _("No oficial / beta"), "unknown": _("Sin datos")} %}<td><span class="pill fw-{{ d.fw_status }}" title="{{ fwl[d.fw_status] }}{{ (' · ' ~ _('última') ~ ' ' ~ d.fw_ref) if d.fw_ref else '' }}">{{ d.fw or '—' }}</span></td>
+        <td>{{ 'OPNsense' if d.kind == 'opnsense' else (d.model or '—') | upper }}</td>{% set fwl = {"current": _("Al día"), "outdated": _("Para actualizar"), "vulnerable": _("Vulnerable"), "unofficial": _("No oficial / beta"), "unknown": _("Sin datos")} %}<td><span class="pill fw-{{ d.fw_status }}" title="{{ fwl[d.fw_status] }}{{ (' · ' ~ _('última') ~ ' ' ~ d.fw_ref) if d.fw_ref else '' }}">{{ d.fw or '—' }}</span></td>
         <td class="mono">{{ d.mac or '—' }}</td>
         <td class="mono">{{ d.public_ip or '—' }}<div class="sub">WAN {{ d.wan_ip or '—' }}</div></td>
         <td>{{ d.uptime | dur }}</td>

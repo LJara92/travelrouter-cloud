@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}{{ _("Alta de OPNsense") }}{% endblock %}
+{% block content %}
+<div class="head"><div><p><a href="/d/{{ grp }}/{{ devid }}">{{ _("← Ver el equipo") }}</a></p><h1>{{ name }}: OPNsense</h1>
+  <p>{{ _("Comando nuevo generado: el anterior ya no sirve.") if rotated else _("OPNsense dado de alta para") ~ " " ~ (client.name if client else "") ~ "." }}
+     {{ _("El comando incluye su token:") }} <b>{{ _("no se vuelve a mostrar") }}</b> {{ _("(solo se guarda su hash).") }}</p></div></div>
+<div class="card card-pad">
+  <h2>{{ _("Instalar en el OPNsense") }}</h2>
+  <ol class="steps">
+    <li>{{ _("Entrá a la consola del OPNsense (SSH o consola física) y elegí la opción") }} <b>8) Shell</b>.</li>
+    <li>{{ _("Pegá este comando y apretá Enter.") }}</li>
+  </ol>
+  <pre class="out" id="cmdline">{{ cmd }}</pre>
+  <p class="mt"><button class="btn btn-ghost btn-sm" data-copy="cmdline">{{ _("Copiar comando") }}</button></p>
+  <p class="muted mt">{{ _("Qué hace: instala un agente chico que cada minuto MANDA el estado del firewall (sistema, WAN, gateways y peers de WireGuard) a este portal. Solo lee: no abre puertos, no crea túneles, no acepta comandos y no cambia la configuración. Desde el portal no hay forma de entrar al OPNsense (ni GUI ni consola). Nunca se envían claves.") }}</p>
+  <p class="muted">{{ _("Para desinstalarlo, en el mismo shell:") }} <code>fetch -qo /tmp/trc-opn.sh {{ url }}/opn/install.sh && sh /tmp/trc-opn.sh --uninstall</code></p>
+</div>
+{% endblock %}

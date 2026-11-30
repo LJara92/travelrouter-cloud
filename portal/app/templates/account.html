@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}{{ _("Mi cuenta") }}{% endblock %}
 {% block content %}
-<div class="head"><div><h1>{{ _("Mi cuenta") }}</h1><p>{{ s.username }} · {{ _('Administrador') if s.role == 'admin' else _('Cliente (solo lectura)') }}</p></div></div>
+<div class="head"><div><h1>{{ _("Mi cuenta") }}</h1><p>{{ s.username }} · {{ _('Administrador') if s.role == 'admin' else (_('Soporte') if s.support else _('Cliente (solo lectura)')) }}</p></div></div>
 {% if error %}<div class="alert alert-err">{{ _(error) }}</div>{% endif %}
 {% if ok %}<div class="alert alert-ok">{{ _(ok) }}</div>{% endif %}
 <div class="grid grid-2">
@@ -10,9 +10,35 @@
       <div class="field"><label>{{ _("Nueva (mín. 12, mayúsculas, minúsculas y números)") }}</label><input type="password" name="new" autocomplete="new-password" required></div>
       <div class="field"><label>{{ _("Repetir nueva") }}</label><input type="password" name="new2" autocomplete="new-password" required></div>
       <button class="btn">{{ _("Guardar") }}</button></form></div>
-  <div class="card card-pad"><h2>{{ _("Verificación en dos pasos") }}</h2>
-    {% if s.totp_enabled %}<p><span class="badge b-on">{{ _("Activa") }}</span></p><p class="muted">{{ _("Si perdés el teléfono, un administrador puede resetearla.") }}</p>
-    {% else %}<p><span class="badge b-warn">{{ _("Desactivada") }}</span></p><p><a class="btn" href="/mfa/setup">{{ _("Activar MFA") }}</a></p>{% endif %}
+  <div class="card card-pad"><h2>{{ _("Avisos por mail") }}</h2>
+    <p class="muted">{{ _("Te avisamos si un servidor VPN (un travel router que hostea a otros) se cae y no vuelve en 5 minutos, y otra vez cuando vuelve. Los travel routers comunes no generan avisos.") }}</p>
+    {% if not acct.smtp %}<p class="flash flash-bad">{{ _("El envío de mails todavía no está configurado en el servidor.") }}</p>{% endif %}
+    <form method="post" action="/account/alerts"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+      <div class="field"><label for="email">{{ _("Mail") }}</label><input id="email" type="email" name="email" maxlength="254" autocomplete="email" value="{{ acct.email }}" placeholder="nombre@empresa.com"></div>
+      <div class="field"><label class="check"><input type="checkbox" name="alert" value="1" {{ 'checked' if acct.alert }}> {{ _("Avisarme si se cae un servidor VPN") }}</label></div>
+      <div class="row-form"><button class="btn">{{ _("Guardar") }}</button>
+        <button class="btn btn-ghost" name="test" value="1" {{ 'disabled' if not acct.smtp }}>{{ _("Guardar y mandar mail de prueba") }}</button></div>
+    </form></div>
+  {% if acct.clients %}
+  <div class="card card-pad"><h2>{{ _("Alias de tus clientes") }}</h2>
+    <p class="muted">{{ _("Ponele a cada cliente el nombre con el que lo ubicás. Solo lo ves vos; el nombre original no cambia.") }}</p>
+    <form method="post" action="/account/aliases"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+      {% for c in acct.clients %}<div class="field alias-row"><label for="al{{ c.id }}">{{ c.real_name }}</label>
+        <input id="al{{ c.id }}" name="alias_{{ c.id }}" maxlength="80" value="{{ c.alias or '' }}" placeholder="{{ _('Sin alias') }}"></div>{% endfor %}
+      <button class="btn">{{ _("Guardar alias") }}</button></form></div>
+  {% endif %}
+  {% if s.role != 'admin' and support_wa %}
+  <div class="plans">
+    {% for key, title, desc, feats in (
+      ('ro', _('Solo lectura'), _('Para mirar el estado de tu flota. Cualquier cambio lo tenés que pedir.'), [_('Estado de tus equipos en vivo'), _('Topología de tus servidores VPN'), _('Avisos por mail si se cae un servidor')]),
+      ('sup', _('Soporte'), _('Para resolver los problemas vos mismo, en el momento, sin esperar a nadie.'), [_('Todo lo de Solo lectura'), _('Abrir la GUI web de cada router'), _('Copiar la contraseña de cada router'), _('Test de velocidad desde el router'), _('Actualizar firmware en lote'), _('Exportar tus equipos a CSV')])) %}
+    <div class="card card-pad plan {{ 'plan-cur' if (key == 'sup') == (s.support == 1) }}">
+      <h2>{{ title }}{% if (key == 'sup') == (s.support == 1) %} <span class="badge b-on">{{ _("Tu plan") }}</span>{% elif key == 'sup' %} <span class="badge b-warn b-plain">{{ _("Recomendado") }}</span>{% endif %}</h2>
+      <p class="muted">{{ desc }}</p>
+      <ul class="plan-list">{% for f in feats %}<li>{{ f }}</li>{% endfor %}</ul>
+      <a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/{{ support_wa }}?text={{ (_('Hola, soy') ~ ' ' ~ s.username ~ ' ' ~ _('(TravelRouter Cloud). Me interesa la suscripción') ~ ' ' ~ title ~ '.') | urlencode }}"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.2-1.2-.2-.2-.4-.3z"/></svg>{{ _("Me interesa") }}</a>
+    </div>{% endfor %}
   </div>
+  {% endif %}
 </div>
 {% endblock %}

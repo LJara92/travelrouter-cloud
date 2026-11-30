@@ -1,0 +1,113 @@
+{% extends "base.html" %}{% block title %}{{ _("Topología") }}{% endblock %}
+{% macro lan(n) %}{% if n.lan %}<div class="tp-cnt" title="{{ _('Equipos conectados ahora') if n.online else _('Último dato antes de desconectarse') }}">
+  <span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".8" fill="currentColor"/></svg><b>{{ n.lan.wifi }}</b> WiFi</span>
+  <span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="10" rx="1.5"/><path d="M9 3v3M12 3v3M15 3v3M12 13v8"/></svg><b>{{ n.lan.wired }}</b> {{ _("cable") }}</span></div>{% endif %}{% endmacro %}
+{% macro icon(kind) %}{% if kind == 'hub' %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+{% elif kind == 'ext' %}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>
+{% else %}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V9M17 13V9M7 16.5h.01M11 16.5h.01"/></svg>{% endif %}{% endmacro %}
+{% macro actions(n) %}{% if not n.ext %}<div class="tp-acts">
+  <a class="btn btn-sm" href="/d/{{ n.grp }}/{{ n.devid }}">{{ _("Ver equipo") }}</a>
+  {% if gui and not n.opn %}<form method="post" action="/d/{{ n.grp }}/{{ n.devid }}/gui" target="_blank"><input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <button class="btn btn-ghost btn-sm" {{ 'disabled' if not n.online }}>{{ _("Abrir GUI web") }}</button></form>{% endif %}
+  {% if s.role == 'admin' and not n.opn %}<a class="btn btn-ghost btn-sm {{ 'btn-disabled' if not n.online }}" href="/d/{{ n.grp }}/{{ n.devid }}/term" target="_blank" rel="noopener">{{ _("Abrir consola") }}</a>{% endif %}
+</div>{% endif %}{% endmacro %}
+{% macro card(k, hi, i) %}<button type="button" class="tp-node {{ 'ext' if k.ext }} {{ '' if k.connected else 'off' }}" data-det="d{{ hi }}-{{ i }}" data-on="{{ 1 if k.connected else 0 }}">
+  <span class="tp-top"><span class="tp-ico">{{ icon('ext' if k.ext else 'tr') }}</span><span class="tp-nm" title="{{ k.name }}">{{ k.name }}</span><span class="tp-dot {{ 'on' if k.connected }}"></span></span>
+  {% if k.ext %}<span class="tp-md"><span class="tp-tag ext">{{ _("Fuera de la flota") }}</span></span><span class="tp-mac">{{ k.ip or '—' }}</span>
+  {% else %}<span class="tp-md">{{ k.model or '—' }}</span><span class="tp-mac">{{ k.mac or '—' }}</span>{{ lan(k) }}{% endif %}</button>{% endmacro %}
+{% macro lanrow(n) %}{% if n.lan %}<dt>{{ _("Equipos conectados") }}</dt><dd>{{ n.lan.wifi }} {{ _("por WiFi") }} · {{ n.lan.wired }} {{ _("por cable") }}{% if not n.online %} <span class="muted">({{ _("último dato") }})</span>{% endif %}</dd>{% endif %}{% endmacro %}
+{% block content %}
+{% set showclient = s.role == 'admin' or clients|length > 1 %}
+<div class="head">
+  <div>{% if hub and hubs %}<p><a href="/d/{{ hubs[0].grp }}/{{ hubs[0].devid }}">{{ _("← Ver el equipo") }}</a> · <a href="/topology">{{ _("Ver todos los servidores") }}</a></p>{% endif %}
+    <h1>{{ _("Topología") }}</h1><p>{{ _("Qué equipos se conectan a cada servidor VPN.") }}</p></div>
+  <div class="toolbar">
+    {% if showclient %}<select id="clientsel"><option value="">{{ _("Todos los clientes") }}</option>
+      {% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if sel == c.id }}>{{ c.name }}</option>{% endfor %}
+    </select>{% endif %}
+  </div>
+</div>
+<div class="grid {{ 'grid-4' if s.role == 'admin' else 'grid-3' }}">
+  <div class="card stat"><div class="k">{{ _("Servidores VPN") }}</div><div class="v">{{ stats.hubs_up }} <small>{{ _("de") }} {{ stats.hubs }} {{ _("en línea") }}</small></div></div>
+  <div class="card stat"><div class="k">{{ _("Equipos conectados") }}</div><div class="v">{{ stats.kids_on }} <small>{{ _("de") }} {{ stats.kids }}</small></div></div>
+  {% if s.role == 'admin' %}<div class="card stat"><div class="k">{{ _("Fuera de la flota") }}</div><div class="v">{{ stats.ext }} <small>{{ _("celulares, notebooks…") }}</small></div></div>{% endif %}
+  <div class="card stat"><div class="k">{{ _("Sin servidor") }}</div><div class="v">{{ stats.solo }} <small>{{ _("equipos sueltos") }}</small></div></div>
+</div>
+<div class="card card-pad mt tp-legend">
+  <span><i></i>{{ _("Conectado al servidor") }}</span><span><i class="off"></i>{{ _("Sin conexión") }}</span>
+  {% if s.role == 'admin' %}<span><i class="ext"></i>{{ _("Equipo fuera de la flota (celular, notebook…)") }}</span>{% endif %}
+  <span class="muted">{{ _("Datos del último inventario de cada equipo (cada 15 minutos).") }}</span>
+</div>
+{% for h in hubs %}{% set hi = loop.index %}
+<section class="card mt tp-hub">
+  <div class="tp-head"><h2>{{ icon('hub') }}{{ h.name }}
+    {% if h.up %}<span class="badge b-on">{{ _("Servidor en línea") }}</span>{% else %}<span class="badge b-bad">{{ _("Servidor caído") }}</span>{% endif %}</h2>
+    <span class="muted small">{% if showclient %}{{ h.client or _('— sin asignar —') }} · {% endif %}{{ h.types | join(' · ') }} · {{ h.online_kids }} {{ _("de") }} {{ h.kids | length }} {{ _("conectados") }}</span></div>
+  {% if not h.up %}<div class="alert alert-err tp-down">{% if not h.online %}{{ _("El servidor está offline desde") }} {{ h.last_seen | ago }}.{% else %}{{ _("El servidor VPN está apagado o caído.") }}{% endif %} {{ _("Los equipos que dependen de él quedaron sin VPN.") }}</div>{% endif %}
+  {% set big = h.kids | length > 6 %}
+  <div class="tp-tree {{ 'big' if big }}">
+    <svg class="tp-wires" aria-hidden="true"></svg>
+    <div class="tp-lvl tp-root">
+      <button type="button" class="tp-node root" data-det="d{{ hi }}-0" data-on="{{ 1 if h.up else 0 }}">
+        <span class="tp-top"><span class="tp-ico">{{ icon('hub') }}</span><span class="tp-nm">{{ h.name }}</span><span class="tp-dot {{ 'on' if h.up else 'bad' }}"></span></span>
+        <span class="tp-md"><span class="tp-tag">{{ _("Host VPN") }}</span> {{ h.model or '—' }}</span>
+        {% if h.mac %}<span class="tp-mac">{{ h.mac }}</span>{% endif %}{{ lan(h) }}</button>
+    </div>
+    {% if not big %}
+    <div class="tp-lvl tp-kids">
+    {% for k in h.kids %}{{ card(k, hi, loop.index) }}
+    {% else %}<p class="muted">{{ _("El servidor no tiene equipos configurados.") }}</p>{% endfor %}
+    </div>
+    {% else %}
+    {# muchos equipos: sin una línea por equipo; agrupados por estado y con buscador #}
+    {% set on = h.kids | selectattr('connected') | rejectattr('ext') | list %}
+    {% set off = h.kids | rejectattr('connected') | rejectattr('ext') | list %}
+    {% set ext = h.kids | selectattr('ext') | list %}
+    <div class="tp-groups">
+      <div class="tp-tools"><input class="tp-search" type="search" placeholder="{{ _('Buscar por nombre, MAC o IP…') }}" aria-label="{{ _('Buscar por nombre, MAC o IP…') }}">
+        <span class="muted small tp-count" hidden><b></b> {{ _("resultados") }}</span></div>
+      {% for title, items, cls in ((_("Conectados"), on, 'on'), (_("Sin conexión"), off, 'off'), (_("Fuera de la flota"), ext, 'ext')) %}{% if items %}
+      <details class="tp-grp tp-grp-{{ cls }}" {{ 'open' if cls != 'ext' or items | length <= 8 }}>
+        <summary><span class="tp-gdot {{ cls }}"></span>{{ title }} <b>{{ items | length }}</b></summary>
+        <div class="tp-grid">{% for k in items %}{{ card(k, hi, h.kids.index(k) + 1) }}{% endfor %}</div>
+      </details>{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {# detalle de cada nodo: lo muestra app.js en el panel lateral #}
+  <div class="tp-det" id="d{{ hi }}-0" hidden>
+    <div class="muted small">{{ h.client or '' }}</div><h3>{{ h.name }}</h3>
+    {% if h.up %}<span class="badge b-on">{{ _("En línea") }}</span>{% else %}<span class="badge b-bad">{{ _("Caído") }}</span>{% endif %}
+    <dl class="kv"><dt>{{ _("Modelo") }}</dt><dd>{{ h.model or '—' }}</dd><dt>MAC</dt><dd class="mono">{{ h.mac or '—' }}</dd>{{ lanrow(h) }}
+      <dt>{{ _("Rol") }}</dt><dd>{{ _("Servidor VPN") }} ({{ h.types | join(', ') }})</dd>
+      {% if h.subnet %}<dt>{{ _("Red de la VPN") }}</dt><dd class="mono">{{ h.subnet }}</dd>{% endif %}
+      <dt>{{ _("Conectados") }}</dt><dd>{{ h.online_kids }} {{ _("de") }} {{ h.kids | length }}</dd></dl>
+    {{ actions(h) }}
+  </div>
+  {% for k in h.kids %}
+  <div class="tp-det" id="d{{ hi }}-{{ loop.index }}" hidden>
+    <div class="muted small">{{ (k.client if not k.ext else h.client) or '' }}</div><h3>{{ k.name }}</h3>
+    {% if k.connected %}<span class="badge b-on">{{ _("Conectado") }}</span>{% else %}<span class="badge b-off">{{ _("Sin conexión") }}</span>{% endif %}
+    <dl class="kv">
+      {% if k.ext %}<dt>{{ _("Tipo") }}</dt><dd>{{ _("Equipo fuera de la flota") }}</dd>
+      {% else %}<dt>{{ _("Modelo") }}</dt><dd>{{ k.model or '—' }}</dd><dt>MAC</dt><dd class="mono">{{ k.mac or '—' }}</dd>{{ lanrow(k) }}{% endif %}
+      <dt>{{ _("IP en la VPN") }}</dt><dd class="mono">{{ k.ip or '—' }}</dd>
+      {% if not k.ext and k.peer and k.peer != k.name %}<dt>{{ _("Nombre en el servidor") }}</dt><dd>{{ k.peer }}</dd>{% endif %}
+      <dt>{{ _("Servidor") }}</dt><dd>{{ h.name }}</dd>
+      <dt>{{ _("Último contacto") }}</dt><dd>{% if k.handshake_ago is none %}{{ _("nunca se conectó") }}{% elif k.handshake_ago < 60 %}{{ _("menos de 1 min antes del inventario") }}{% else %}{{ k.handshake_ago | dur }} {{ _("antes del inventario") }}{% endif %}</dd>
+    </dl>
+    {{ actions(k) }}
+    {% if k.ext %}<p class="muted small mt">{{ _("Este equipo no tiene el agente instalado: solo se conoce lo que informa el servidor VPN.") }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<div class="card card-pad mt muted">{{ _("No hay servidores VPN entre tus equipos.") }}</div>
+{% endfor %}
+{% if solo %}
+<div class="card card-pad mt"><h2>{{ _("Equipos sin servidor de la flota") }}</h2>
+  <p class="muted">{% for c, n in solo | dictsort %}<b>{{ n }}</b>{% if showclient %} {{ _("de") }} {{ c }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}
+  — {{ _("se conectan directo a Internet o a una VPN de terceros.") }} <a href="/{{ ('?client=' ~ sel) if sel else '' }}">{{ _("Verlos en Equipos →") }}</a></p></div>
+{% endif %}
+<aside class="tp-drawer" id="tpdrawer" aria-live="polite"><button type="button" class="tp-x" id="tpclose" aria-label="{{ _('Cerrar') }}">×</button><div id="tpbody"></div></aside>
+{% endblock %}

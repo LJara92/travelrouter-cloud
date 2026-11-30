@@ -5,6 +5,7 @@
     var val = box.querySelector(".pwval"), timer = null, shown = false;
     function get(purpose) {
       var fd = new FormData(); fd.append("csrf", box.dataset.csrf); fd.append("purpose", purpose);
+      if (box.dataset.iface) fd.append("iface", box.dataset.iface);   // clave de una red WiFi
       return fetch(box.dataset.url, { method: "POST", body: fd, credentials: "same-origin", cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (j) { return j.pw; });

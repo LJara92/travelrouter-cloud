@@ -96,6 +96,23 @@ CREATE TABLE IF NOT EXISTS speedtests (   -- tests de velocidad corridos desde e
   ok INTEGER NOT NULL,
   data TEXT
 );
+CREATE TABLE IF NOT EXISTS opn_tasks (   -- pedidos para un OPNsense (solo 'speedtest'); el agente los toma al consultar
+  id INTEGER PRIMARY KEY,
+  grp TEXT NOT NULL,
+  devid TEXT NOT NULL,
+  type TEXT NOT NULL,
+  username TEXT,
+  created INTEGER NOT NULL,
+  taken_at INTEGER,
+  done_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS server_alerts (   -- servidores VPN caídos y si ya se avisó por mail (app/alerts.py)
+  grp TEXT NOT NULL,
+  devid TEXT NOT NULL,
+  down_since INTEGER NOT NULL,
+  sent_at INTEGER,
+  PRIMARY KEY (grp, devid)
+);
 CREATE INDEX IF NOT EXISTS speedtests_dev ON speedtests (grp, devid, id);
 """
 
@@ -122,6 +139,10 @@ def db():
             _con.execute("ALTER TABLE devices ADD COLUMN token_hash TEXT")
         if "fw_build" not in cols:     # fecha de compilación del firmware (/etc/version.date)
             _con.execute("ALTER TABLE devices ADD COLUMN fw_build TEXT")
+        if "kind" not in cols:         # 'glinet' (agente rtty) u 'opnsense' (reporte saliente, sin acceso entrante)
+            _con.execute("ALTER TABLE devices ADD COLUMN kind TEXT NOT NULL DEFAULT 'glinet'")
+            _con.execute("ALTER TABLE devices ADD COLUMN push_hash TEXT")
+            _con.execute("CREATE INDEX IF NOT EXISTS devices_push ON devices (push_hash)")
         if "extra" not in cols:        # inventario ampliado (JSON): uplink, gateway, DNS, VPN, WiFi, clientes, persistencia
             _con.execute("ALTER TABLE devices ADD COLUMN extra TEXT")
         fcols = {r[1] for r in _con.execute("PRAGMA table_info(firmware_catalog)")}
@@ -135,10 +156,19 @@ def db():
         ucols = {r[1] for r in _con.execute("PRAGMA table_info(users)")}
         if "lang" not in ucols:      # idioma preferido del usuario (en / es)
             _con.execute("ALTER TABLE users ADD COLUMN lang TEXT")
+        if "email" not in ucols:     # mail para alertas (servidor VPN caído)
+            _con.execute("ALTER TABLE users ADD COLUMN email TEXT")
+            _con.execute("ALTER TABLE users ADD COLUMN alert_servers INTEGER NOT NULL DEFAULT 0")
         if "support" not in ucols:   # perfil Soporte: usuario cliente que además puede abrir la GUI y copiar la contraseña
             _con.execute("ALTER TABLE users ADD COLUMN support INTEGER NOT NULL DEFAULT 0")
+        if "pending" not in ucols:    # registro desde el login: espera la aprobación de un admin
+            _con.execute("ALTER TABLE users ADD COLUMN pending INTEGER NOT NULL DEFAULT 0")
         if "totp_last" not in ucols:  # último paso TOTP usado (anti-replay)
             _con.execute("ALTER TABLE users ADD COLUMN totp_last INTEGER")
+        if "moved_from" not in cols:   # cambio de group en curso: el registro nuevo apunta al viejo hasta que se conecta
+            _con.execute("ALTER TABLE devices ADD COLUMN moved_from TEXT")
+        if "alias" not in {r[1] for r in _con.execute("PRAGMA table_info(user_clients)")}:   # alias propio de Soporte
+            _con.execute("ALTER TABLE user_clients ADD COLUMN alias TEXT")
         # migración: usuarios de un solo cliente (users.client_id) -> user_clients
         _con.execute("INSERT OR IGNORE INTO user_clients (user_id, client_id) "
                      "SELECT id, client_id FROM users WHERE client_id IS NOT NULL")

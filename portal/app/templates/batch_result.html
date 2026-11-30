@@ -1,14 +1,28 @@
 {% extends "base.html" %}{% block title %}{{ _("Acción en lote") }}{% endblock %}
 {% block content %}
 <div class="head"><div><p><a href="/">{{ _("← Equipos") }}</a></p>
-  <h1>{{ _("Reparar agente") if action == "repair" else _("Actualizar firmware") }}</h1></div></div>
+  <h1>{{ _("Cambiar de cliente") if action == "regroup" else (_("Borrar equipos") if action == "delete" else (_("Reparar agente") if action == "repair" else _("Actualizar firmware"))) }}</h1></div></div>
 <div class="card card-pad">
-  {% if jobs %}<h2>{{ _("Trabajos creados") }}</h2>
+  {% if action == "regroup" %}
+  {% if deleted %}<h2>{{ _("Cambio iniciado") }} → {{ to.name }} <span class="muted mono small">({{ to.slug }})</span></h2>
+  <table><tbody>{% for d in deleted %}<tr><td>{{ d.label or d.hostname or d.devid }}</td><td class="mono">{{ d.grp }}/{{ d.devid }}</td><td class="mono">→ {{ to.slug }}/{{ d.devid }}</td></tr>{% endfor %}</tbody></table>
+  <p class="muted small mt">{{ _("Cada router cambia su configuración y se reconecta en menos de un minuto. Si no logra conectarse con el cliente nuevo, vuelve solo al anterior a los 2 minutos.") }}</p>
+  {% else %}<p>{{ _("No se inició ningún cambio.") }}</p>{% endif %}
+  {% elif action == "delete" %}
+  {% if deleted %}<h2>{{ _("Equipos borrados") }}</h2>
+  <table><tbody>{% for d in deleted %}<tr><td>{{ d.label or d.hostname or d.devid }}</td><td class="mono">{{ d.grp }}/{{ d.devid }}</td><td class="mono">{{ d.mac or '—' }}</td></tr>{% endfor %}</tbody></table>
+  <p class="muted small mt">{{ _("Si alguno vuelve a conectarse con un token válido de su cliente, aparece de nuevo. Para bloquearlo, usá Revocar.") }}</p>
+  {% else %}<p>{{ _("No se borró ningún equipo.") }}</p>{% endif %}
+  {% elif jobs %}<h2>{{ _("Trabajos creados") }}</h2>
   <table><tbody>{% for jid, label, n in jobs %}<tr><td><a href="/jobs/{{ jid }}">#{{ jid }}</a></td><td>{{ label }}</td><td>{{ n }} {{ _("equipos") }}</td></tr>{% endfor %}</tbody></table>
   {% else %}<p>{{ _("No se creó ningún trabajo.") }}</p>{% endif %}
   {% if skipped %}
-  {% set why = {"offline": _("offline"), "revocado": _("revocado"), "sin_catalogo": _("sin imagen oficial en el catálogo"),
-                "al_dia": _("ya está al día"), "sin_persistencia": _("primero hay que reparar el agente")} %}
+  {% set why = {"offline": _("offline"), "revocado": _("revocado") if action != "delete" else _("revocado: borrarlo le sacaría el bloqueo"), "sin_catalogo": _("sin imagen oficial en el catálogo"),
+                "al_dia": _("ya está al día"), "sin_persistencia": _("primero hay que reparar el agente"),
+                "online": _("está online: no se puede borrar un equipo conectado"),
+                "opnsense": _("es un OPNsense (no tiene agente rtty)"), "mismo_grupo": _("ya es de ese cliente"),
+                "ya_existe": _("ya hay un equipo con ese ID en ese cliente"), "en_curso": _("ya tiene un cambio en curso"),
+                "no_inicio": _("el router no aceptó el cambio (¿agente viejo?)")} %}
   <h2 class="mt">{{ _("Equipos no incluidos") }}</h2>
   <table><tbody>{% for d, r in skipped %}<tr><td><a href="/d/{{ d.grp }}/{{ d.devid }}">{{ d.label or d.hostname or d.devid }}</a></td>
     <td class="mono">{{ d.grp }}/{{ d.devid }}</td><td>{{ why.get(r, r) }}</td></tr>{% endfor %}</tbody></table>

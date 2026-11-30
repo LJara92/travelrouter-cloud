@@ -106,8 +106,8 @@ def drop_user_sessions(user_id: int):
 
 
 # ---------- TOTP ----------
-# The seed is stored encrypted (AES-256-GCM with TRC_SECRET_KEY, bound to the user id): a copy of the database or a
-# backup without the key can't generate codes. If TRC_SECRET_KEY is lost, reset MFA with cli.py.
+# La semilla se guarda cifrada (AES-256-GCM con TRC_SECRET_KEY, atada al id del usuario): una copia de la base o
+# de un backup sin la clave no sirve para generar códigos. Si se pierde TRC_SECRET_KEY, el MFA se resetea con cli.py.
 def new_totp_secret() -> str:
     return pyotp.random_base32()
 
@@ -121,7 +121,7 @@ def seal_totp(secret: str, user_id: int) -> str:
 
 
 def open_totp(stored: str, user_id: int) -> str:
-    """Plain seed from what is stored (encrypted "v1:..." or, in older databases, plain text)."""
+    """Semilla en claro a partir de lo guardado (cifrado "v1:..." o, en bases viejas, texto plano)."""
     if not stored:
         return ""
     if not stored.startswith("v1:"):
@@ -133,7 +133,7 @@ def open_totp(stored: str, user_id: int) -> str:
 
 
 def migrate_totp_secrets() -> int:
-    """Encrypts any seeds still stored in plain text. Returns how many it encrypted."""
+    """Cifra las semillas que todavía estén en texto plano. Devuelve cuántas cifró."""
     if not vault.enabled():
         return 0
     n = 0
