@@ -11,7 +11,8 @@ from collections import defaultdict, deque
 import pyotp
 import segno
 
-from .db import q1, x
+from . import vault
+from .db import q, q1, x
 
 SESSION_TTL = 8 * 3600          # sesión absoluta
 SESSION_IDLE = 30 * 60          # inactividad
@@ -105,8 +106,41 @@ def drop_user_sessions(user_id: int):
 
 
 # ---------- TOTP ----------
+# The seed is stored encrypted (AES-256-GCM with TRC_SECRET_KEY, bound to the user id): a copy of the database or a
+# backup without the key can't generate codes. If TRC_SECRET_KEY is lost, reset MFA with cli.py.
 def new_totp_secret() -> str:
     return pyotp.random_base32()
+
+
+def _totp_ctx(user_id: int) -> str:
+    return f"totp/{user_id}"
+
+
+def seal_totp(secret: str, user_id: int) -> str:
+    return vault.seal(secret, _totp_ctx(user_id)) if vault.enabled() else secret
+
+
+def open_totp(stored: str, user_id: int) -> str:
+    """Plain seed from what is stored (encrypted "v1:..." or, in older databases, plain text)."""
+    if not stored:
+        return ""
+    if not stored.startswith("v1:"):
+        return stored
+    try:
+        return vault.unseal(stored, _totp_ctx(user_id))
+    except Exception:
+        return ""
+
+
+def migrate_totp_secrets() -> int:
+    """Encrypts any seeds still stored in plain text. Returns how many it encrypted."""
+    if not vault.enabled():
+        return 0
+    n = 0
+    for r in q("SELECT id, totp_secret FROM users WHERE totp_secret IS NOT NULL AND totp_secret NOT LIKE 'v1:%'"):
+        x("UPDATE users SET totp_secret=? WHERE id=? AND totp_secret=?", (seal_totp(r["totp_secret"], r["id"]), r["id"], r["totp_secret"]))
+        n += 1
+    return n
 
 
 def totp_ok(secret: str, code: str, user_id: int = None) -> bool:

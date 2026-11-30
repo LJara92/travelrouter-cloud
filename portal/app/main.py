@@ -59,6 +59,9 @@ api = Rttys()
 @asynccontextmanager
 async def lifespan(app):
     bootstrap_admin()
+    n = sec.migrate_totp_secrets()
+    if n:
+        log.warning("MFA: %d TOTP seed(s) encrypted in the database", n)
     task = asyncio.create_task(poller(api))
     fwtask = asyncio.create_task(fwmod.refresher())
     yield
@@ -104,9 +107,15 @@ def client_ip(request) -> str:
     peer = request.client.host if request.client else ""
     try:
         if any(ipaddress.ip_address(peer) in n for n in TRUSTED_PROXIES):
-            xff = request.headers.get("x-forwarded-for", "")
-            if xff:
-                return xff.split(",")[0].strip()[:64]
+            # X-Forwarded-For is read RIGHT to LEFT, skipping trusted proxies (Traefik, a CDN): the first untrusted
+            # address is the client. The left-most entry can be forged by anyone (CDNs such as Cloudflare keep the
+            # header the client sent and append the real address).
+            for hop in reversed([h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]):
+                try:
+                    if not any(ipaddress.ip_address(hop) in n for n in TRUSTED_PROXIES):
+                        return hop[:64]
+                except ValueError:
+                    return peer
     except ValueError:
         pass
     return peer
@@ -449,7 +458,7 @@ def mfa(request: Request, code: str = Form("")):
         audit(s["username"], "mfa_bloqueado", ip=ip)
         return redirect("/login")
     u = q1("SELECT totp_secret FROM users WHERE id=?", (s["user_id"],))
-    if not sec.totp_ok(u["totp_secret"], code, s["user_id"]):
+    if not sec.totp_ok(sec.open_totp(u["totp_secret"], s["user_id"]), code, s["user_id"]):
         sec.note_failure(key)
         audit(s["username"], "mfa_fallido", ip=ip)
         return render(request, "mfa.html", s=s, error="Código incorrecto.")
@@ -468,9 +477,9 @@ def mfa_setup_form(request: Request):
     u = q1("SELECT * FROM users WHERE id=?", (s["user_id"],))
     if u["totp_enabled"]:
         return redirect("/account")
-    secret = u["totp_secret"] or sec.new_totp_secret()
-    if not u["totp_secret"]:
-        x("UPDATE users SET totp_secret=? WHERE id=?", (secret, u["id"]))
+    secret = sec.open_totp(u["totp_secret"], u["id"]) or sec.new_totp_secret()
+    if not u["totp_secret"] or not u["totp_secret"].startswith("v1:"):
+        x("UPDATE users SET totp_secret=? WHERE id=?", (sec.seal_totp(secret, u["id"]), u["id"]))
     return render(request, "mfa_setup.html", s=s, qr=sec.totp_qr_svg(secret, u["username"]), secret=secret,
                   forced=needs_mfa_setup(s))
 
@@ -481,9 +490,10 @@ def mfa_setup(request: Request, code: str = Form(""), csrf: str = Form("")):
     if not s or not s["mfa_ok"] or not csrf_ok(s, csrf):
         return redirect("/login")
     u = q1("SELECT * FROM users WHERE id=?", (s["user_id"],))
-    if not sec.totp_ok(u["totp_secret"], code, s["user_id"]):
-        return render(request, "mfa_setup.html", s=s, qr=sec.totp_qr_svg(u["totp_secret"], u["username"]),
-                      secret=u["totp_secret"], forced=needs_mfa_setup(s), error="Código incorrecto, probá de nuevo.")
+    secret = sec.open_totp(u["totp_secret"], u["id"])
+    if not sec.totp_ok(secret, code, s["user_id"]):
+        return render(request, "mfa_setup.html", s=s, qr=sec.totp_qr_svg(secret, u["username"]) if secret else "",
+                      secret=secret, forced=needs_mfa_setup(s), error="Código incorrecto, probá de nuevo.")
     x("UPDATE users SET totp_enabled=1 WHERE id=?", (u["id"],))
     audit(u["username"], "mfa_activado", ip=client_ip(request))
     return redirect("/")

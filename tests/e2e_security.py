@@ -28,10 +28,11 @@ async def main():
     h = (await c.get("/")).headers
     ok(h.get("cross-origin-opener-policy") == "same-origin" and "frame-ancestors 'none'" in h["content-security-policy"], "headers del portal")
     # TOTP anti-replay
-    code = pyotp.TOTP(admin["totp_secret"]).now()
+    seed = sec.open_totp(admin["totp_secret"], admin["id"])
+    code = pyotp.TOTP(seed).now()
     x("UPDATE users SET totp_last=NULL WHERE id=?", (admin["id"],))
-    ok(sec.totp_ok(admin["totp_secret"], code, admin["id"]), "TOTP válido aceptado")
-    ok(not sec.totp_ok(admin["totp_secret"], code, admin["id"]), "TOTP reusado rechazado")
+    ok(sec.totp_ok(seed, code, admin["id"]), "TOTP válido aceptado")
+    ok(not sec.totp_ok(seed, code, admin["id"]), "TOTP reusado rechazado")
     # GUI
     r = await c.post("/d/lab/simgui1/gui", data={"csrf": csrf}, headers={"Origin": "http://127.0.0.1:8000"})
     path = r.headers["location"].split("gui.localhost:8080", 1)[1]

@@ -19,7 +19,9 @@ def csrf(html):
 
 def secret_of(user):
     con = sqlite3.connect("/data/trconsole.db")
-    return con.execute("SELECT totp_secret FROM users WHERE username=?", (user,)).fetchone()[0]
+    from app.security import open_totp
+    uid, stored = con.execute("SELECT id, totp_secret FROM users WHERE username=?", (user,)).fetchone()
+    return open_totp(stored, uid)
 
 
 # 1) password incorrecto

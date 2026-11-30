@@ -21,9 +21,10 @@ def login(user, pw, totp_user=None):
     r = c.post("/login", data={"username": user, "password": pw})
     assert r.status_code == 303, (user, r.text[:200])
     if r.headers["location"] == "/mfa":
-        sec = sqlite3.connect("/data/trconsole.db").execute(
-            "SELECT totp_secret FROM users WHERE username=?", (totp_user or user,)).fetchone()[0]
-        r = c.post("/mfa", data={"code": pyotp.TOTP(sec).now()})
+        from app.security import open_totp
+        uid, stored = sqlite3.connect("/data/trconsole.db").execute(
+            "SELECT id, totp_secret FROM users WHERE username=?", (totp_user or user,)).fetchone()
+        r = c.post("/mfa", data={"code": pyotp.TOTP(open_totp(stored, uid)).now()})
         assert r.status_code == 303 and r.headers["location"] == "/", r.text[:200]
     return c
 

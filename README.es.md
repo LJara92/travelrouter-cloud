@@ -13,7 +13,7 @@ Cada router mantiene una conexión saliente y cifrada con tu servidor. Por eso f
 - **Test de velocidad:** lo corre el propio router, para separar "el router anda mal" de "el internet del lugar es lento".
 - **Clientes y usuarios:** cada cliente ve solo sus equipos. Hay tres roles: **admin**, **cliente** (lectura, más renombrar equipos y medir velocidad) y **soporte** (cliente, más la GUI web y copiar la contraseña).
 - **Contraseña de cada router:** guardada cifrada (AES-256-GCM), tapada en pantalla, y cada vez que alguien la ve o la copia queda auditado.
-- **Seguridad:** MFA TOTP, auditoría completa, token de alta por cliente y cada equipo atado a su token.
+- **Seguridad:** MFA TOTP (semillas cifradas en la base), auditoría completa, token de alta por cliente y cada equipo atado a su token.
 - **Idiomas:** inglés y español.
 
 ---
@@ -60,7 +60,7 @@ Todos los datos de las capturas son ficticios: salen de una instancia de demo co
 | **Portal** (`portal/`, Python/FastAPI + SQLite) | Usuarios, MFA, clientes, inventario, firmware, consola, proxy de la GUI, trabajos en lote y auditoría. Valida, a través de los hooks de rttys, cada equipo que se conecta. |
 | **Traefik 3** | TLS con Let's Encrypt para el portal, el subdominio de la GUI y la conexión de los routers (enrutada por SNI). |
 
-**Sí, es Docker:** todo corre con **Docker Compose**, en tres contenedores. Solo se publican los puertos 80 y 443.
+**Sí, es Docker:** todo corre con **Docker Compose**, en cuatro contenedores endurecidos (solo lectura, sin capacidades de Linux, con límites de memoria; Traefik ve Docker a través de un proxy de solo lectura). Solo se publican los puertos 80 y 443.
 
 ## Requisitos
 
@@ -194,7 +194,7 @@ Tu proxy tiene que hacer esto:
 | `TRC_ADMIN_USER` | Usuario del primer admin (por defecto `admin`). |
 | `TRC_DEVICE_PORT` | Puerto al que se conectan los routers (443 en producción). |
 | `TRC_POLL_SECONDS`, `TRC_INVENTORY_EVERY` | Opcionales. Frecuencia del chequeo de estado (20 s) y del inventario completo (900 s). |
-| `TRC_TRUSTED_PROXIES` | Opcional. Redes desde las que se confía en `X-Forwarded-For` (por defecto, las redes de Docker). |
+| `TRC_TRUSTED_PROXIES` | Opcional. Redes de proxies de confianza, que se saltean al leer `X-Forwarded-For` de derecha a izquierda (por defecto, las redes de Docker). Detrás de una CDN como Cloudflare, sumá sus rangos. |
 
 ## Seguridad
 

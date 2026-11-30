@@ -13,7 +13,7 @@ Routers keep an outbound, encrypted connection to your server, so they stay reac
 - **Speed test**: run from the router itself, to tell "the router is slow" apart from "the local internet is slow".
 - **Customers and users**: each customer only sees its own routers. Roles: **admin**, **customer** (read-only, plus renaming devices and running speed tests) and **support** (customer plus the web GUI and copying the router password).
 - **Router passwords**: stored encrypted (AES-256-GCM), masked in the UI, and every view or copy is audited.
-- **Security**: TOTP MFA, a full audit log, per-customer enrollment tokens, and a device-to-token binding.
+- **Security**: TOTP MFA (seeds encrypted at rest), a full audit log, per-customer enrollment tokens, and a device-to-token binding.
 - **Languages**: English and Spanish.
 
 > Spanish guide: **[README.es.md](README.es.md)**
@@ -62,7 +62,7 @@ All the data in these screenshots is fictional, from a demo instance with simula
 | **Portal** (`portal/`, Python/FastAPI + SQLite) | Users, MFA, customers, inventory, firmware, console, GUI proxy, batch jobs and audit. It validates every device that connects, through rttys' hooks. |
 | **Traefik 3** | TLS with Let's Encrypt for the portal, the GUI subdomain, and the routers' connection (routed by SNI). |
 
-Everything runs with **Docker Compose**: three containers, and only ports 80 and 443 are published.
+Everything runs with **Docker Compose**: four hardened containers (read-only, no Linux capabilities, memory limits; Traefik reaches Docker through a read-only socket proxy), and only ports 80 and 443 are published.
 
 ## Requirements
 
@@ -150,7 +150,7 @@ docker compose -f docker-compose.prod.yml cp portal:/data/backup.db ./backup-$(d
 | `TRC_ADMIN_USER` | Username of the first admin (default `admin`). |
 | `TRC_DEVICE_PORT` | Port the routers connect to (443 in production). |
 | `TRC_POLL_SECONDS`, `TRC_INVENTORY_EVERY` | Optional: online-status polling (default 20 s) and full inventory refresh (default 900 s). |
-| `TRC_TRUSTED_PROXIES` | Optional: CIDRs whose `X-Forwarded-For` is trusted (default: Docker networks). |
+| `TRC_TRUSTED_PROXIES` | Optional: CIDRs of trusted proxies, skipped when reading `X-Forwarded-For` from right to left (default: Docker networks). Behind a CDN such as Cloudflare, add its ranges. |
 
 ## Security model
 
